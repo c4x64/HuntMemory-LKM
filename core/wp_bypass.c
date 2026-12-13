@@ -14,6 +14,7 @@
  * process context; nothing here is called from a probe handler.
  */
 #include <linux/kernel.h>
+#include <linux/version.h>
 #include <linux/mm.h>
 #include <linux/sched/mm.h>
 #include <linux/spinlock.h>
@@ -31,7 +32,12 @@ struct sg_pte_fix {
 	bool saved_valid;
 };
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 8, 0)
 static int sg_pte_make_rw(pte_t *ptep, unsigned long addr, void *data)
+#else
+static int sg_pte_make_rw(pte_t *ptep, struct page *pmd_page,
+			  unsigned long addr, void *data)
+#endif
 {
 	struct sg_pte_fix *fix = data;
 	pte_t pte = READ_ONCE(*ptep);
@@ -42,7 +48,12 @@ static int sg_pte_make_rw(pte_t *ptep, unsigned long addr, void *data)
 	return 0;
 }
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 8, 0)
 static int sg_pte_restore(pte_t *ptep, unsigned long addr, void *data)
+#else
+static int sg_pte_restore(pte_t *ptep, struct page *pmd_page,
+			  unsigned long addr, void *data)
+#endif
 {
 	struct sg_pte_fix *fix = data;
 
