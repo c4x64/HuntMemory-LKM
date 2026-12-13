@@ -15,3 +15,6 @@ modules.builtin
 modules.builtin.modinfo
 Module.symvers
 modules.order
+
+# CI artifact drop (never commit built modules)
+dist/
