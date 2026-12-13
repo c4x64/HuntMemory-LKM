@@ -2,6 +2,17 @@
 
 A unified kernel-level system that makes a modified Android device indistinguishable from a stock, unmodified, unrooted device to any software-based observer — including game anticheat, OS integrity systems, hardware attestation, and any process running in normal world — while simultaneously providing guaranteed invisible code injection into any target process.
 
+Supported kernels: **4.14 and newer** (arm64 primary, x86_64 for the
+non-vendor layers). The tree is verified against Linux 4.14.357 in CI; API
+differences live in `compat/`.
+
+## Continuous Build
+
+`.github/workflows/build.yml` builds `singularity.ko` against
+[c4x64/customKernelF22](https://github.com/c4x64/customKernelF22) with ZyC
+clang 14 and uploads the module, `Module.symvers`, the compile logs, and the
+effective `.config` as the `singularity-build` artifact.
+
 ## Quick Start
 
 ```bash

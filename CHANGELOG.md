@@ -1,5 +1,45 @@
 # Singularity Changelog
 
+## v2.1.2 - Kernel 4.14 Compatibility (Unreleased)
+
+The tree was written against 6.x APIs but the CI target
+(`c4x64/customKernelF22`, MTK mt6768) is Linux 4.14.357. Everything below is
+compiled and modpost-clean against that tree.
+
+- **procfs**: `compat/compat_4_19.h` maps `struct proc_ops` fields and the
+  `proc_create()` call shape onto `struct file_operations` for 4.14;
+  `proc_ops` stays a typedef alias so the rest of the code is unchanged.
+- **`dir_context`**: on 4.14 `actor` is `const filldir_t`, so the `/proc`
+  readdir wrapper now builds a designated-initializer copy instead of
+  assigning into the caller's context (`core/proc_dir.c`,
+  `layer4_root/root_procs.c`).
+- **`apply_to_page_range()`**: 4.14 takes a 4-argument callback returning
+  `int`; the PTE walker is gated on the version and now receives an explicit
+  `mm` pointer. `init_mm` is resolved through kallsyms instead of a
+  link-time dependency, because it is not exported on every vendor tree.
+- **`PT_REGS_ARG5`**: added for arm64 and x86_64 (needed by the mmap hooks).
+- **Headers**: `linux/pgtable.h` becomes `asm/pgtable.h` under the version
+  gate; explicit includes added for `linux/slab.h`, `linux/dirent.h`,
+  `linux/mman.h`, `linux/utsname.h`, and `uapi/linux/prctl.h` on trees where
+  the top-level shims do not exist.
+- **Constants**: fallback definitions for arm64 `HWCAP`/`HWCAP2` bits
+  (`PACA`, `PACG`, SVE2 family), `ARM_SMCCC_RET_NOT_SUPPORTED`,
+  `SYSLOG_ACTION_READ_ALL`, and `CACHE_TYPE_INST` naming.
+- **Local layouts**: `struct binder_write_read` and `struct
+  fsverity_metadata` are declared in-tree instead of pulled from uapi that
+  does not exist on 4.14.
+- **Bugs found while porting**: duplicate `struct kprobe` descriptors in
+  `layer2_attestation/safetynet.c`, duplicate `rot_version` member in
+  `layer2_attestation/rot.c` (one string, one int), undeclared
+  `g_l5_linker_active`, `l3_utsname_install` called instead of
+  `l3_utsname_init`, and cache sysfs `_show` handlers referenced but never
+  defined.
+- **CI**: `.github/workflows/build.yml` builds the module against
+  `customKernelF22` with ZyC clang 14 — headers-only compile check first
+  (fails fast), then a full `make modules` for a real `Module.symvers`, then
+  the external module build. Artifacts: `singularity.ko`, `Module.symvers`,
+  all logs, and the effective `.config`.
+
 ## v2.1.1 - Correctness Hardening (Unreleased)
 
 - **Seqlock retry**: `sg_state_lookup()` no longer accepts an in-progress
