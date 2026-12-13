@@ -154,45 +154,6 @@ static struct kprobe sn_api_kp = {
 };
 
 // ============================================================================
-// Kprobe Definitions
-// ============================================================================
-
-static struct kprobe sn_attest_kp = {
-	.symbol_name = "Java_com_google_android_gms_safetynet_SafetyNet_nativeAttest",
-	.pre_handler = sn_attest_pre_handler,
-};
-
-static struct kprobe sn_jws_kp = {
-	.symbol_name = "Java_com_google_android_gms_safetynet_SafetyNet_nativeGetJwsResult",
-	.pre_handler = sn_jws_pre_handler,
-};
-
-static struct kprobe sn_response_kp = {
-	.symbol_name = "Java_com_google_android_gms_safetynet_SafetyNet_nativeGetAttestationResult",
-	.pre_handler = sn_attest_response_pre_handler,
-};
-
-static struct kprobe sn_client_kp = {
-	.symbol_name = "Java_com_google_android_gms_safetynet_SafetyNetClient_attest",
-	.pre_handler = sn_client_pre_handler,
-};
-
-static struct kprobe sn_helper_kp = {
-	.symbol_name = "Java_com_google_android_gms_safetynet_SafetyNetHelper",
-	.pre_handler = sn_helper_pre_handler,
-};
-
-static struct kprobe sn_api_kp = {
-	.symbol_name = "Java_com_google_android_gms_safetynet_SafetyNetApi",
-	.pre_handler = sn_api_pre_handler,
-};
-
-static struct kprobe sn_attest_response_kp = {
-	.symbol_name = "Java_com_google_android_gms_safetynet_SafetyNet_nativeGetAttestationResult",
-	.pre_handler = sn_attest_response_pre_handler,
-};
-
-// ============================================================================
 // Initialization
 // ============================================================================
 
