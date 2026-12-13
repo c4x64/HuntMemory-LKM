@@ -269,7 +269,6 @@ int l5_linker_trace_init(void)
 	sg_install_hook("l5_linker_maps_audit", SG_HOOK_KPROBE,
 			"linker_update_maps", linker_audit_pre_handler, NULL);
 	
-	g_l5_linker_active = true;
 	return 0;
 }
 
@@ -288,5 +287,4 @@ void l5_linker_trace_exit(void)
 	sg_uninstall_hook("l5_linker_ns_destroy");
 	sg_uninstall_hook("l5_linker_ns_create");
 	sg_uninstall_hook("l5_linker_ns");
-	g_l5_linker_active = false;
 }
