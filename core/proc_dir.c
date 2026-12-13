@@ -75,8 +75,6 @@ int sg_dir_filtered_iterate(struct file *file, struct dir_context *ctx,
 {
 	struct sg_dir_slot *slot = NULL;
 	filldir_t orig_actor;
-	struct dir_context local;
-	struct dir_context *use_ctx = ctx;
 	unsigned long flags;
 	int i, ret;
 
@@ -86,10 +84,13 @@ int sg_dir_filtered_iterate(struct file *file, struct dir_context *ctx,
 	orig_actor = ctx->actor;
 
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0)
-	memset(&local, 0, sizeof(local));
-	local.actor = sg_dir_actor;
-	local.pos = ctx->pos;
-	use_ctx = &local;
+	struct dir_context local = {
+		.actor = sg_dir_actor,
+		.pos = ctx->pos,
+	};
+	struct dir_context *use_ctx = &local;
+#else
+	struct dir_context *use_ctx = ctx;
 #endif
 
 	spin_lock_irqsave(&g_dir_lock, flags);
