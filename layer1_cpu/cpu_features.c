@@ -16,7 +16,6 @@
 #include <linux/smp.h>
 #include <uapi/asm/unistd.h>
 #include <asm/hwcap.h>
-#include <asm/hwcap2.h>
 #include "singularity_core.h"
 
 // ============================================================================
@@ -45,10 +44,11 @@ struct cpu_feature_profile {
 		 HWCAP_SHA1 | HWCAP_SHA2 | HWCAP_CRC32 | HWCAP_ATOMICS | HWCAP_FPHP | 
 		 HWCAP_ASIMDHP | HWCAP_CPUID | HWCAP_ASIMDRDM | HWCAP_JSCVT | 
 		 HWCAP_FCMA | HWCAP_LRCPC | HWCAP_DCPOP | HWCAP_SHA3 | HWCAP_SM3 | 
-		 HWCAP_SM4 | HWCAP_ASIMDDP | HWCAP_SHA512 | HWCAP_SVE | HWCAP_SVE2 | 
-		 HWCAP_SVEAES | HWCAP_SVEPMULL | HWCAP_SVEBITPERM | HWCAP_SVESHA3 | 
-		 HWCAP_SVESM4 | HWCAP_FLAGM | HWCAP_SSBS | HWCAP_PACA | HWCAP_PACG,
-	.hwcap2 = HWCAP2_DCPODP | HWCAP2_SVE2P1 | HWCAP2_SVE2P2,
+		 HWCAP_SM4 | HWCAP_ASIMDDP | HWCAP_SHA512 | HWCAP_SVE |
+		 HWCAP_FLAGM | HWCAP_SSBS | HWCAP_PACA | HWCAP_PACG,
+	.hwcap2 = HWCAP2_DCPODP | HWCAP2_SVE2 | HWCAP2_SVEAES |
+		  HWCAP2_SVEPMULL | HWCAP2_SVEBITPERM | HWCAP2_SVESHA3 |
+		  HWCAP2_SVESM4 | HWCAP2_SVE2P1,
 	.cpu_implementer = "0x41",
 	.cpu_architecture = "8",
 	.cpu_variant = "0x0",
