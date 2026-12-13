@@ -4,6 +4,20 @@
 
 #include <linux/version.h>
 
+/*
+ * proc_ops arrived in v5.6.  Older trees pass a file_operations to
+ * proc_create(), so map the field names and the type tag onto the legacy
+ * layout.
+ */
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 6, 0)
+#define proc_ops      file_operations
+#define proc_open     open
+#define proc_read     read
+#define proc_write    write
+#define proc_lseek    llseek
+#define proc_release  release
+#endif
+
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 7, 0)
 #define SG_USE_KPROBE_KALLSYMS 0
 #else
