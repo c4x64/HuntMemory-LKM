@@ -7,6 +7,7 @@
  */
 
 #include <linux/kernel.h>
+#include <linux/slab.h>
 #include <linux/kprobes.h>
 #include <linux/seq_file.h>
 #include <linux/string.h>

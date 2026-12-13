@@ -16,7 +16,7 @@ int l3_cpuinfo_install(void);
 void l3_cpuinfo_uninstall(void);
 int l3_version_install(void);
 void l3_version_uninstall(void);
-int l3_utsname_install(void);
+int l3_utsname_init(void);
 void l3_utsname_exit(void);
 int l3_kallsyms_init(void);
 void l3_kallsyms_exit(void);
@@ -43,7 +43,7 @@ int l3_kernel_init(void)
 	l3_sysctl_init();
 	l3_cpuinfo_install();
 	l3_version_install();
-	l3_utsname_install();
+	l3_utsname_init();
 	l3_kallsyms_init();
 	l3_ptrace_filter_init();
 	return 0;

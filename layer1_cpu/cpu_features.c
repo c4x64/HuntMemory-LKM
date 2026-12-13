@@ -7,6 +7,7 @@
  */
 
 #include <linux/kernel.h>
+#include <linux/slab.h>
 #include <linux/uaccess.h>
 #include <linux/auxvec.h>
 #include <linux/elf.h>

@@ -32,6 +32,20 @@ struct sg_pte_fix {
 	bool saved_valid;
 };
 
+/*
+ * init_mm is not exported on every target tree.  The resolver already has a
+ * kallsyms handle, so fetch the address once on first use instead of taking
+ * a link-time dependency.
+ */
+static struct mm_struct *sg_kernel_mm(void)
+{
+	static struct mm_struct *mm;
+
+	if (!mm)
+		mm = sg_ksym("init_mm");
+	return mm;
+}
+
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 8, 0)
 static int sg_pte_make_rw(pte_t *ptep, unsigned long addr, void *data)
 #else
@@ -67,10 +81,16 @@ void sg_patch_ptr(void **slot, void *val)
 	unsigned long start = addr & PAGE_MASK;
 	unsigned long len = PAGE_SIZE;
 	struct sg_pte_fix fix;
+	struct mm_struct *mm = sg_kernel_mm();
+
+	if (!mm) {
+		pr_warn_once(SG_LOG_TAG ": init_mm unavailable; hook write skipped\n");
+		return;
+	}
 
 	memset(&fix, 0, sizeof(fix));
 
-	if (apply_to_page_range(&init_mm, start, len, sg_pte_make_rw,
+	if (apply_to_page_range(mm, start, len, sg_pte_make_rw,
 				&fix) != 0)
 		fix.saved_valid = false;
 
@@ -79,8 +99,7 @@ void sg_patch_ptr(void **slot, void *val)
 	smp_wmb();
 
 	if (fix.saved_valid)
-		apply_to_page_range(&init_mm, start, len, sg_pte_restore,
-				    &fix);
+		apply_to_page_range(mm, start, len, sg_pte_restore, &fix);
 	flush_tlb_kernel_range(start, start + len);
 }
 

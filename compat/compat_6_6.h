@@ -16,12 +16,14 @@
 #define PT_REGS_ARG2(r) ((r)->regs[2])
 #define PT_REGS_ARG3(r) ((r)->regs[3])
 #define PT_REGS_ARG4(r) ((r)->regs[4])
+#define PT_REGS_ARG5(r) ((r)->regs[5])
 #elif defined(CONFIG_X86_64)
 #define PT_REGS_ARG0(r) ((r)->di)
 #define PT_REGS_ARG1(r) ((r)->si)
 #define PT_REGS_ARG2(r) ((r)->dx)
 #define PT_REGS_ARG3(r) ((r)->r10)
 #define PT_REGS_ARG4(r) ((r)->r8)
+#define PT_REGS_ARG5(r) ((r)->r9)
 #endif
 
 #endif /* _COMPAT_6_6_H */
