@@ -56,6 +56,10 @@
 #define HWCAP2_SVE2P1		(1UL << 36)
 #endif
 
+#ifndef ARM_SMCCC_RET_NOT_SUPPORTED
+#define ARM_SMCCC_RET_NOT_SUPPORTED	((unsigned long)-1)
+#endif
+
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0)
 #define sg_mmap_read_lock(mm)   down_read(&(mm)->mmap_sem)
 #define sg_mmap_read_unlock(mm) up_read(&(mm)->mmap_sem)
