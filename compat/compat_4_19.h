@@ -24,6 +24,38 @@
 #define SG_USE_KPROBE_KALLSYMS 1
 #endif
 
+/* arm64 HWCAP bits added after v4.14. */
+#ifndef HWCAP_PACA
+#define HWCAP_PACA		(1 << 30)
+#endif
+#ifndef HWCAP_PACG
+#define HWCAP_PACG		(1UL << 31)
+#endif
+#ifndef HWCAP2_DCPODP
+#define HWCAP2_DCPODP		(1 << 0)
+#endif
+#ifndef HWCAP2_SVE2
+#define HWCAP2_SVE2		(1 << 1)
+#endif
+#ifndef HWCAP2_SVEAES
+#define HWCAP2_SVEAES		(1 << 2)
+#endif
+#ifndef HWCAP2_SVEPMULL
+#define HWCAP2_SVEPMULL		(1 << 3)
+#endif
+#ifndef HWCAP2_SVEBITPERM
+#define HWCAP2_SVEBITPERM	(1 << 4)
+#endif
+#ifndef HWCAP2_SVESHA3
+#define HWCAP2_SVESHA3		(1 << 5)
+#endif
+#ifndef HWCAP2_SVESM4
+#define HWCAP2_SVESM4		(1 << 6)
+#endif
+#ifndef HWCAP2_SVE2P1
+#define HWCAP2_SVE2P1		(1UL << 36)
+#endif
+
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0)
 #define sg_mmap_read_lock(mm)   down_read(&(mm)->mmap_sem)
 #define sg_mmap_read_unlock(mm) up_read(&(mm)->mmap_sem)
