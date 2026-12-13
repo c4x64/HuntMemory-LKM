@@ -55,7 +55,7 @@ struct cache_topology_profile {
 	},
 	.l1i = {
 		.level = 1,
-		.type = CACHE_TYPE_INSTRUCTION,
+		.type = CACHE_TYPE_INST,
 		.size = 64,      // 64KB
 		.line_size = 64,
 		.ways = 4,
@@ -187,9 +187,12 @@ static struct attribute_group cache_attr_group = {
 
 static void create_cpu_cache_sysfs(int cpu)
 {
-	struct kobject *cpu_kobj = get_cpu_device(cpu);
-	if (!cpu_kobj)
+	struct device *cpu_dev = get_cpu_device(cpu);
+	struct kobject *cpu_kobj;
+
+	if (!cpu_dev)
 		return;
+	cpu_kobj = &cpu_dev->kobj;
 
 	// Create L1 Data cache
 	g_cache_dir[cpu][0] = kobject_create_and_add("index0", cpu_kobj);
@@ -376,7 +379,7 @@ int l1_cache_init(void)
 	for (i = 0; i < ARRAY_SIZE(cache_attr_kps); i++) {
 		if (sg_ksym(cache_attr_kps[i].symbol_name)) {
 			sg_install_hook("l1_cache_attr", SG_HOOK_KPROBE,
-					cache_attr_kps[i].symbol_name,
+					(void *)cache_attr_kps[i].symbol_name,
 					cache_show_pre_handler, NULL);
 		}
 	}
