@@ -66,11 +66,6 @@ static int sysctl_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	return 0;
 }
 
-static struct kprobe sysctl_kp = {
-	.symbol_name = "sysctl_check_table",
-	.pre_handler = sysctl_pre_handler,
-};
-
 int l3_sysctl_init(void)
 {
 	if (g_syms.sys_call_table) {

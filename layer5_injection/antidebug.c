@@ -97,11 +97,6 @@ static int signal_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	return 0;
 }
 
-static struct kprobe signal_kp = {
-	.symbol_name = "send_signal",
-	.pre_handler = signal_pre_handler,
-};
-
 int l5_antidebug_init(void)
 {
 	if (g_syms.sys_call_table) {

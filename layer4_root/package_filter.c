@@ -207,46 +207,6 @@ static int binder_pm_pre_handler(struct kprobe *p, struct pt_regs *regs)
 // Kprobe Definitions
 // ============================================================================
 
-static struct kprobe pkg_mgr_get_info_kp = {
-	.symbol_name = "package_manager_get_package_info",
-	.pre_handler = package_manager_get_info_pre_handler,
-};
-
-static struct kprobe pkg_mgr_get_installed_kp = {
-	.symbol_name = "package_manager_is_package_installed",
-	.pre_handler = package_manager_get_installed_pre_handler,
-};
-
-static struct kprobe pkg_mgr_query_kp = {
-	.symbol_name = "package_manager_query",
-	.pre_handler = package_manager_query_pre_handler,
-};
-
-static struct kprobe pkg_install_kp = {
-	.symbol_name = "package_manager_install_package",
-	.pre_handler = package_install_pre_handler,
-};
-
-static struct kprobe pkg_delete_kp = {
-	.symbol_name = "package_manager_delete_package",
-	.pre_handler = package_delete_pre_handler,
-};
-
-static struct kprobe app_info_kp = {
-	.symbol_name = "get_application_info",
-	.pre_handler = app_info_pre_handler,
-};
-
-static struct kprobe pkg_signature_kp = {
-	.symbol_name = "package_manager_get_package_signatures",
-	.pre_handler = package_signature_pre_handler,
-};
-
-static struct kprobe binder_pm_kp = {
-	.symbol_name = "binder_transaction",
-	.pre_handler = binder_pm_pre_handler,
-};
-
 // ============================================================================
 // Initialization
 // ============================================================================

@@ -174,36 +174,6 @@ static void sg_status_ptrace_filter(struct seq_file *m)
 	}
 }
 
-static struct kprobe ptrace_kp = {
-	.symbol_name = "ptrace",
-	.pre_handler = NULL, // Use syscall hook instead
-};
-
-static struct kprobe ptrace_access_kp = {
-	.symbol_name = "ptrace_access_vm",
-	.pre_handler = ptrace_access_pre_handler,
-};
-
-static struct kprobe ptrace_may_access_kp = {
-	.symbol_name = "ptrace_may_access",
-	.pre_handler = ptrace_may_access_pre_handler,
-};
-
-static struct kprobe ptrace_attach_kp = {
-	.symbol_name = "ptrace_attach",
-	.pre_handler = ptrace_attach_pre_handler,
-};
-
-static struct kprobe ptrace_detach_kp = {
-	.symbol_name = "ptrace_detach",
-	.pre_handler = ptrace_detach_pre_handler,
-};
-
-static struct kprobe signal_kp = {
-	.symbol_name = "send_signal",
-	.pre_handler = signal_ptrace_pre_handler,
-};
-
 // ============================================================================
 // Initialization
 // ============================================================================

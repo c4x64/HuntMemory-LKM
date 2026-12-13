@@ -113,16 +113,6 @@ static int keymaster_binder_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	return 0;
 }
 
-static struct kprobe keymaster_smc_kp = {
-	.symbol_name = "smc_call",
-	.pre_handler = keymaster_smc_pre_handler,
-};
-
-static struct kprobe keymaster_binder_kp = {
-	.symbol_name = "binder_transaction",
-	.pre_handler = keymaster_binder_pre_handler,
-};
-
 // ============================================================================
 // Keymaster JNI Interception
 // ============================================================================
@@ -135,11 +125,6 @@ static int keymaster_jni_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	return 0;
 }
 
-static struct kprobe keymaster_jni_kp = {
-	.symbol_name = "Java_com_android_keystore_Keymaster_generateKey",
-	.pre_handler = keymaster_jni_pre_handler,
-};
-
 // ============================================================================
 // Keymaster Service Interception
 // ============================================================================
@@ -151,11 +136,6 @@ static int keymaster_service_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	}
 	return 0;
 }
-
-static struct kprobe keymaster_service_kp = {
-	.symbol_name = "keymaster_service",
-	.pre_handler = keymaster_service_pre_handler,
-};
 
 // ============================================================================
 // Initialization

@@ -86,16 +86,6 @@ static int dice_binder_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	return 0;
 }
 
-static struct kprobe dice_smc_kp = {
-	.symbol_name = "smc_call",
-	.pre_handler = dice_smc_pre_handler,
-};
-
-static struct kprobe dice_binder_kp = {
-	.symbol_name = "binder_transaction",
-	.pre_handler = dice_binder_pre_handler,
-};
-
 // ============================================================================
 // DICE JNI Interception
 // ============================================================================
@@ -107,11 +97,6 @@ static int dice_jni_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	}
 	return 0;
 }
-
-static struct kprobe dice_jni_kp = {
-	.symbol_name = "Java_com_android_security_dice_Dice_deriveCdi",
-	.pre_handler = dice_jni_pre_handler,
-};
 
 // ============================================================================
 // Initialization

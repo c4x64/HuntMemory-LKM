@@ -84,16 +84,6 @@ static int rot_binder_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	return 0;
 }
 
-static struct kprobe rot_smc_kp = {
-	.symbol_name = "smc_call",
-	.pre_handler = rot_smc_pre_handler,
-};
-
-static struct kprobe rot_binder_kp = {
-	.symbol_name = "binder_transaction",
-	.pre_handler = rot_binder_pre_handler,
-};
-
 // ============================================================================
 // RoT JNI Interception
 // ============================================================================
@@ -105,11 +95,6 @@ static int rot_jni_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	}
 	return 0;
 }
-
-static struct kprobe rot_jni_kp = {
-	.symbol_name = "Java_com_android_security_rot_RootOfTrust_getRootKey",
-	.pre_handler = rot_jni_pre_handler,
-};
 
 // ============================================================================
 // Initialization

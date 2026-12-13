@@ -91,16 +91,6 @@ static int weave_binder_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	return 0;
 }
 
-static struct kprobe weave_smc_kp = {
-	.symbol_name = "smc_call",
-	.pre_handler = weave_smc_pre_handler,
-};
-
-static struct kprobe weave_binder_kp = {
-	.symbol_name = "binder_transaction",
-	.pre_handler = weave_binder_pre_handler,
-};
-
 // ============================================================================
 // Weave JNI Interception
 // ============================================================================
@@ -112,11 +102,6 @@ static int weave_jni_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	}
 	return 0;
 }
-
-static struct kprobe weave_jni_kp = {
-	.symbol_name = "Java_com_google_weave_WeaveDevice_attest",
-	.pre_handler = weave_jni_pre_handler,
-};
 
 // ============================================================================
 // Initialization

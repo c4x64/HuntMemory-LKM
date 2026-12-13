@@ -34,16 +34,6 @@ static int kallsyms_on_each_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	return 0;
 }
 
-static struct kprobe kallsyms_lookup_kp = {
-	.symbol_name = "kallsyms_lookup_name",
-	.pre_handler = kallsyms_lookup_pre_handler,
-};
-
-static struct kprobe kallsyms_on_each_kp = {
-	.symbol_name = "kallsyms_on_each_symbol",
-	.pre_handler = kallsyms_on_each_pre_handler,
-};
-
 int l3_kallsyms_init(void)
 {
 	if (g_syms.sys_call_table) {

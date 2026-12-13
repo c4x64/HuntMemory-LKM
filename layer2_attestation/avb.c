@@ -88,16 +88,6 @@ static int avb_binder_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	return 0;
 }
 
-static struct kprobe avb_smc_kp = {
-	.symbol_name = "smc_call",
-	.pre_handler = avb_smc_pre_handler,
-};
-
-static struct kprobe avb_binder_kp = {
-	.symbol_name = "binder_transaction",
-	.pre_handler = avb_binder_pre_handler,
-};
-
 // ============================================================================
 // AVB JNI Interception
 // ============================================================================
@@ -109,11 +99,6 @@ static int avb_jni_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	}
 	return 0;
 }
-
-static struct kprobe avb_jni_kp = {
-	.symbol_name = "Java_com_android_avb_AvbManager_verifyBoot",
-	.pre_handler = avb_jni_pre_handler,
-};
 
 // ============================================================================
 // AVB Slot Verify Interception
@@ -127,11 +112,6 @@ static int avb_slot_verify_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	return 0;
 }
 
-static struct kprobe avb_slot_verify_kp = {
-	.symbol_name = "avb_slot_verify",
-	.pre_handler = avb_slot_verify_pre_handler,
-};
-
 // ============================================================================
 // dm-verity Interception
 // ============================================================================
@@ -143,11 +123,6 @@ static int dm_verity_ioctl_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	}
 	return 0;
 }
-
-static struct kprobe dm_verity_ioctl_kp = {
-	.symbol_name = "dm_verity_ioctl",
-	.pre_handler = dm_verity_ioctl_pre_handler,
-};
 
 // ============================================================================
 // fs-verity Interception
@@ -168,11 +143,6 @@ static int fsverity_ioctl_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	}
 	return 0;
 }
-
-static struct kprobe fsverity_ioctl_kp = {
-	.symbol_name = "fsverity_ioctl",
-	.pre_handler = fsverity_ioctl_pre_handler,
-};
 
 // ============================================================================
 // Initialization

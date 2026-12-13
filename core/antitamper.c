@@ -57,11 +57,6 @@ static int kprobe_module_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	return 0;
 }
 
-static struct kprobe module_kp = {
-	.symbol_name = "load_module",
-	.pre_handler = kprobe_module_pre_handler,
-};
-
 static int security_module_pre_handler(struct kprobe *p, struct pt_regs *regs)
 {
 	if (sg_forensic_is_ac_pid(current->tgid)) {
@@ -69,11 +64,6 @@ static int security_module_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	}
 	return 0;
 }
-
-static struct kprobe security_module_kp = {
-	.symbol_name = "security_kernel_module_request",
-	.pre_handler = security_module_pre_handler,
-};
 
 int sg_antitamper_init(void)
 {

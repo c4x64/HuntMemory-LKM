@@ -381,31 +381,6 @@ static int time_ns_pre_handler(struct kprobe *p, struct pt_regs *regs)
 // Initialization
 // ============================================================================
 
-static struct kprobe cntvct_kprobe = {
-	.symbol_name = "do_undefined_instruction",
-	.pre_handler = kprobe_cntvct_pre_handler,
-};
-
-static struct kprobe pmu_kprobe = {
-	.symbol_name = "perf_event_open",
-	.pre_handler = kprobe_pmu_pre_handler,
-};
-
-static struct kprobe hrtimer_start_kprobe = {
-	.symbol_name = "hrtimer_start",
-	.pre_handler = hrtimer_start_pre_handler,
-};
-
-static struct kprobe hrtimer_cancel_kprobe = {
-	.symbol_name = "hrtimer_cancel",
-	.pre_handler = hrtimer_cancel_pre_handler,
-};
-
-static struct kprobe time_ns_kprobe = {
-	.symbol_name = "time_namespace_init",
-	.pre_handler = time_ns_pre_handler,
-};
-
 int l1_timing_init(void)
 {
 	memset(&g_timing_state, 0, sizeof(g_timing_state));

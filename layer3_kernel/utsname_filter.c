@@ -40,16 +40,6 @@ static int sysinfo_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	return 0;
 }
 
-static struct kprobe uname_kp = {
-	.symbol_name = "sys_uname",
-	.pre_handler = uname_pre_handler,
-};
-
-static struct kprobe sysinfo_kp = {
-	.symbol_name = "sys_sysinfo",
-	.pre_handler = sysinfo_pre_handler,
-};
-
 int l3_utsname_init(void)
 {
 	if (g_syms.sys_call_table) {

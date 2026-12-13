@@ -268,91 +268,6 @@ static int zygote_method_access_pre_handler(struct kprobe *p, struct pt_regs *re
 // Kprobe Definitions
 // ============================================================================
 
-static struct kprobe zygote_task_kp = {
-	.symbol_name = "zygote_task",
-	.pre_handler = zygote_task_pre_handler,
-};
-
-static struct kprobe zygote_fork_kp = {
-	.symbol_name = "zygote_fork",
-	.pre_handler = zygote_fork_pre_handler,
-};
-
-static struct kprobe zygote_specialize_kp = {
-	.symbol_name = "zygote_specialize_app_process",
-	.pre_handler = zygote_specialize_pre_handler,
-};
-
-static struct kprobe classloader_kp = {
-	.symbol_name = "java_lang_ClassLoader",
-	.pre_handler = classloader_pre_handler,
-};
-
-static struct kprobe dexfile_kp = {
-	.symbol_name = "dalvik_system_DexFile",
-	.pre_handler = dexfile_pre_handler,
-};
-
-static struct kprobe companion_socket_kp = {
-	.symbol_name = "zygisk_companion_socket",
-	.pre_handler = companion_socket_pre_handler,
-};
-
-static struct kprobe companion_connect_kp = {
-	.symbol_name = "zygisk_companion_connect",
-	.pre_handler = companion_connect_pre_handler,
-};
-
-static struct kprobe zygisk_jni_onload_kp = {
-	.symbol_name = "zygisk_JNI_OnLoad",
-	.pre_handler = zygisk_jni_onload_pre_handler,
-};
-
-static struct kprobe zygisk_jni_onunload_kp = {
-	.symbol_name = "zygisk_JNI_OnUnload",
-	.pre_handler = zygisk_jni_onunload_pre_handler,
-};
-
-static struct kprobe zygisk_module_kp = {
-	.symbol_name = "zygisk_module_load",
-	.pre_handler = zygisk_module_pre_handler,
-};
-
-static struct kprobe zygisk_bridge_kp = {
-	.symbol_name = "zygisk_bridge_init",
-	.pre_handler = zygisk_bridge_pre_handler,
-};
-
-static struct kprobe zygote_readdir_kp = {
-	.symbol_name = "proc_pid_readdir",
-	.pre_handler = zygote_proc_pid_readdir_pre_handler,
-};
-
-static struct kprobe zygote_ns_kp = {
-	.symbol_name = "zygote_namespace",
-	.pre_handler = zygote_ns_pre_handler,
-};
-
-static struct kprobe zygote_class_kp = {
-	.symbol_name = "zygote_class_init",
-	.pre_handler = zygote_class_pre_handler,
-};
-
-static struct kprobe zygisk_method_hook_kp = {
-	.symbol_name = "zygisk_hook_method",
-	.pre_handler = zygisk_method_hook_pre_handler,
-};
-
-static struct kprobe zygote_field_access_kp = {
-	.symbol_name = "zygote_field_access",
-	.pre_handler = zygote_field_access_pre_handler,
-};
-
-static struct kprobe zygote_method_access_kp = {
-	.symbol_name = "zygote_method_access",
-	.pre_handler = zygote_method_access_pre_handler,
-};
-
 // ============================================================================
 // Zygote Thread Hiding
 // ============================================================================
@@ -365,11 +280,6 @@ static int zygote_thread_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	return 0;
 }
 
-static struct kprobe zygote_thread_kp = {
-	.symbol_name = "zygote_thread_create",
-	.pre_handler = zygote_thread_pre_handler,
-};
-
 // ============================================================================
 // Zygote Signal Handling
 // ============================================================================
@@ -381,11 +291,6 @@ static int zygote_signal_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	}
 	return 0;
 }
-
-static struct kprobe zygote_signal_kp = {
-	.symbol_name = "zygote_signal_handler",
-	.pre_handler = zygote_signal_pre_handler,
-};
 
 // ============================================================================
 // Initialization

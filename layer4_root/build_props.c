@@ -186,41 +186,6 @@ static int prop_service_pre_handler(struct kprobe *p, struct pt_regs *regs)
 // Kprobe Definitions
 // ============================================================================
 
-static struct kprobe prop_get_kp = {
-	.symbol_name = "__system_property_get",
-	.pre_handler = prop_get_pre_handler,
-};
-
-static struct kprobe prop_get_bool_kp = {
-	.symbol_name = "__system_property_get_bool",
-	.pre_handler = prop_get_bool_pre_handler,
-};
-
-static struct kprobe prop_get_int_kp = {
-	.symbol_name = "__system_property_get_int",
-	.pre_handler = prop_get_int_pre_handler,
-};
-
-static struct kprobe prop_area_kp = {
-	.symbol_name = "property_area_init",
-	.pre_handler = prop_area_pre_handler,
-};
-
-static struct kprobe prop_enum_kp = {
-	.symbol_name = "property_list",
-	.pre_handler = prop_enum_pre_handler,
-};
-
-static struct kprobe prop_info_kp = {
-	.symbol_name = "property_info",
-	.pre_handler = prop_info_pre_handler,
-};
-
-static struct kprobe prop_service_kp = {
-	.symbol_name = "property_service",
-	.pre_handler = prop_service_pre_handler,
-};
-
 // ============================================================================
 // Property Set Interception (prevent modifications)
  // ============================================================================
@@ -250,16 +215,6 @@ static int prop_set_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	return 0;
 }
 
-static struct kprobe prop_set_kp = {
-	.symbol_name = "__system_property_set",
-	.pre_handler = prop_set_pre_handler,
-};
-
-static struct kprobe prop_add_kp = {
-	.symbol_name = "property_add",
-	.pre_handler = prop_set_pre_handler,
-};
-
 // ============================================================================
 // Property Find/Exact Interception
 // ============================================================================
@@ -271,16 +226,6 @@ static int prop_find_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	}
 	return 0;
 }
-
-static struct kprobe prop_find_kp = {
-	.symbol_name = "__system_property_find",
-	.pre_handler = prop_find_pre_handler,
-};
-
-static struct kprobe prop_get_exact_kp = {
-	.symbol_name = "__system_property_get_exact",
-	.pre_handler = prop_get_pre_handler,
-};
 
 // ============================================================================
 // Initialization

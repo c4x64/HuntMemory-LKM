@@ -103,16 +103,6 @@ static int ic_binder_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	return 0;
 }
 
-static struct kprobe ic_smc_kp = {
-	.symbol_name = "smc_call",
-	.pre_handler = ic_smc_pre_handler,
-};
-
-static struct kprobe ic_binder_kp = {
-	.symbol_name = "binder_transaction",
-	.pre_handler = ic_binder_pre_handler,
-};
-
 // ============================================================================
 // Identity Credential JNI Interception
 // ============================================================================
@@ -124,11 +114,6 @@ static int ic_jni_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	}
 	return 0;
 }
-
-static struct kprobe ic_jni_kp = {
-	.symbol_name = "Java_com_android_identity_credential_IdentityCredential_createCredential",
-	.pre_handler = ic_jni_pre_handler,
-};
 
 // ============================================================================
 // Initialization

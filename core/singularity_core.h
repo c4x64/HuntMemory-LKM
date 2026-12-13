@@ -315,7 +315,7 @@ int sg_dir_filtered_iterate(struct file *file, struct dir_context *ctx,
 			    sg_dir_skip_fn skip);
 
 /* Parse /proc/<pid>/{fd,fdinfo,task} from the file's dentry path. */
-pid_t sg_dir_pid_from_file(struct file *file);
+pid_t sg_dir_pid_from_file(const struct file *file);
 
 /* Normalize a dentry pid (possibly a thread id) to its thread-group id. */
 pid_t sg_tgid_of_pid(pid_t pid);

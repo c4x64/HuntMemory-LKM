@@ -115,16 +115,6 @@ static int strongbox_binder_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	return 0;
 }
 
-static struct kprobe strongbox_smc_kp = {
-	.symbol_name = "smc_call",
-	.pre_handler = strongbox_smc_pre_handler,
-};
-
-static struct kprobe strongbox_binder_kp = {
-	.symbol_name = "binder_transaction",
-	.pre_handler = strongbox_binder_pre_handler,
-};
-
 // ============================================================================
 // StrongBox JNI Interception
 // ============================================================================
@@ -136,11 +126,6 @@ static int strongbox_jni_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	}
 	return 0;
 }
-
-static struct kprobe strongbox_jni_kp = {
-	.symbol_name = "Java_com_android_keystore_StrongBox_generateKey",
-	.pre_handler = strongbox_jni_pre_handler,
-};
 
 // ============================================================================
 // Initialization

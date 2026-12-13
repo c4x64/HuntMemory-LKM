@@ -2,6 +2,7 @@
 #include <linux/kernel.h>
 #include <linux/slab.h>
 #include <linux/fs.h>
+#include <linux/file.h>
 #include <linux/uaccess.h>
 #include <linux/string.h>
 #include <uapi/asm/unistd.h>
@@ -81,7 +82,7 @@ static asmlinkage long hooked_ioctl(const struct pt_regs *regs)
 
 		if (copy_from_user(&bwr, (void __user *)arg, sizeof(bwr)) == 0) {
 			if (bwr.write_size > 0 && bwr.write_buffer) {
-				copy_len = min(bwr.write_size, (size_t)4096);
+				copy_len = min_t(__u64, bwr.write_size, 4096);
 				kbuf = kmalloc(copy_len, GFP_KERNEL);
 				if (kbuf) {
 					if (copy_from_user(kbuf, (void __user *)bwr.write_buffer, copy_len) == 0) {
@@ -96,7 +97,7 @@ static asmlinkage long hooked_ioctl(const struct pt_regs *regs)
 			}
 
 			if (bwr.read_size > 0 && bwr.read_buffer) {
-				copy_len = min(bwr.read_size, (size_t)4096);
+				copy_len = min_t(__u64, bwr.read_size, 4096);
 				kbuf = kmalloc(copy_len, GFP_KERNEL);
 				if (kbuf) {
 					if (copy_from_user(kbuf, (void __user *)bwr.read_buffer, copy_len) == 0) {

@@ -254,16 +254,6 @@ static int hooked_cpuinfo_show(struct seq_file *m, void *v)
 // Kprobes for MRS/MSR interception
 // ============================================================================
 
-static struct kprobe mrs_kprobe = {
-	.symbol_name = "do_undefined_instruction",
-	.pre_handler = kprobe_mrs_pre_handler,
-};
-
-static struct kprobe msr_kprobe = {
-	.symbol_name = "do_undefined_instruction",
-	.pre_handler = kprobe_msr_pre_handler,
-};
-
 // ============================================================================
 // Init/Exit
 // ============================================================================

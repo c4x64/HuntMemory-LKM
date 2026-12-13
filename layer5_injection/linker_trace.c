@@ -111,14 +111,14 @@ static int dlopen_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	return 0;
 }
 
-static int dlopen_post_handler(struct kprobe *p, struct pt_regs *regs, unsigned long flags)
+SG_POST_HANDLER(dlopen_post_handler)
 {
 	void *handle = (void *)regs->regs[0];
 
 	if (sg_entry_find_pid_any(current->tgid)) {
 		sg_forensic_log(current->pid, "dlopen", "load_finished", (long)handle);
 	}
-	return 0;
+	SG_POST_DONE;
 }
 
 static int dlsym_pre_handler(struct kprobe *p, struct pt_regs *regs)
@@ -173,67 +173,6 @@ static int linker_cache_pre_handler(struct kprobe *p, struct pt_regs *regs)
 // ============================================================================
 // Kprobe Definitions
 // ============================================================================
-
-static struct kprobe linker_ns_kp = {
-	.symbol_name = "android_get_LD_LIBRARY_PATH",
-	.pre_handler = linker_ns_pre_handler,
-};
-
-static struct kprobe linker_ns_create_kp = {
-	.symbol_name = "linker_namespace_create",
-	.pre_handler = linker_ns_create_pre_handler,
-};
-
-static struct kprobe linker_ns_destroy_kp = {
-	.symbol_name = "linker_namespace_destroy",
-	.pre_handler = linker_ns_destroy_pre_handler,
-};
-
-static struct kprobe linker_audit_kp = {
-	.symbol_name = "audit_log_dlopen",
-	.pre_handler = dlopen_audit_pre_handler,
-};
-
-static struct kprobe rtld_kp = {
-	.symbol_name = "rtld",
-	.pre_handler = rtld_pre_handler,
-};
-
-static struct kprobe dlopen_kp = {
-	.symbol_name = "do_dlopen",
-	.pre_handler = dlopen_pre_handler,
-	.post_handler = dlopen_post_handler,
-};
-
-static struct kprobe dlsym_kp = {
-	.symbol_name = "dlsym",
-	.pre_handler = dlsym_pre_handler,
-};
-
-static struct kprobe dlclose_kp = {
-	.symbol_name = "dlclose",
-	.pre_handler = dlclose_pre_handler,
-};
-
-static struct kprobe dladdr_kp = {
-	.symbol_name = "dladdr",
-	.pre_handler = dladdr_pre_handler,
-};
-
-static struct kprobe dl_iterate_phdr_kp = {
-	.symbol_name = "dl_iterate_phdr",
-	.pre_handler = dl_iterate_phdr_pre_handler,
-};
-
-static struct kprobe linker_cache_kp = {
-	.symbol_name = "linker_cache_update",
-	.pre_handler = linker_cache_pre_handler,
-};
-
-static struct kprobe linker_maps_kp = {
-	.symbol_name = "linker_update_maps",
-	.pre_handler = linker_audit_pre_handler,
-};
 
 // ============================================================================
 // Initialization

@@ -148,10 +148,10 @@ static int integrity_native_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	return 0;
 }
 
-static int integrity_native_post_handler(struct kprobe *p, struct pt_regs *regs, unsigned long flags)
+SG_POST_HANDLER(integrity_native_post_handler)
 {
 	if (!sg_forensic_is_ac_pid(current->tgid))
-		return 0;
+		SG_POST_DONE;
 
 	// Forge the integrity token response
 	// The callback is invoked with the forged token
@@ -161,7 +161,7 @@ static int integrity_native_post_handler(struct kprobe *p, struct pt_regs *regs,
 		sg_forensic_log(current->pid, "play_integrity", "token_forged", 0);
 	}
 
-	return 0;
+	SG_POST_DONE;
 }
 
 static int integrity_token_pre_handler(struct kprobe *p, struct pt_regs *regs)
@@ -173,10 +173,10 @@ static int integrity_token_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	return 0;
 }
 
-static int integrity_token_post_handler(struct kprobe *p, struct pt_regs *regs, unsigned long flags)
+SG_POST_HANDLER(integrity_token_post_handler)
 {
 	if (!sg_forensic_is_ac_pid(current->tgid))
-		return 0;
+		SG_POST_DONE;
 
 	// Forge the token response
 	void *result = (void *)regs->regs[0];
@@ -185,7 +185,7 @@ static int integrity_token_post_handler(struct kprobe *p, struct pt_regs *regs, 
 		sg_forensic_log(current->pid, "play_integrity", "token_object_forged", 0);
 	}
 
-	return 0;
+	SG_POST_DONE;
 }
 
 static int integrity_verdict_pre_handler(struct kprobe *p, struct pt_regs *regs)
@@ -313,68 +313,6 @@ static int nonce_validation_pre_handler(struct kprobe *p, struct pt_regs *regs)
 // ============================================================================
 // Kprobe Definitions
 // ============================================================================
-
-static struct kprobe pi_native_kp = {
-	.symbol_name = "Java_com_google_android_play_integrity_IntegrityManager_nativeRequestIntegrityToken",
-	.pre_handler = integrity_native_pre_handler,
-	.post_handler = integrity_native_post_handler,
-};
-
-static struct kprobe pi_token_kp = {
-	.symbol_name = "Java_com_google_android_play_integrity_IntegrityTokenProvider_nativeRequestToken",
-	.pre_handler = integrity_token_pre_handler,
-	.post_handler = integrity_token_post_handler,
-};
-
-static struct kprobe pi_verdict_kp = {
-	.symbol_name = "Java_com_google_android_play_integrity_IntegrityManager_nativeVerifyIntegrityToken",
-	.pre_handler = integrity_verdict_pre_handler,
-};
-
-static struct kprobe pi_manager_init_kp = {
-	.symbol_name = "Java_com_google_android_play_integrity_IntegrityManager_nativeInit",
-	.pre_handler = integrity_manager_init_pre_handler,
-};
-
-static struct kprobe pi_manager_request_kp = {
-	.symbol_name = "Java_com_google_android_play_integrity_IntegrityManager_nativeRequestIntegrityToken",
-	.pre_handler = integrity_manager_request_pre_handler,
-};
-
-static struct kprobe pi_token_provider_kp = {
-	.symbol_name = "Java_com_google_android_play_integrity_IntegrityTokenProvider_nativeInit",
-	.pre_handler = integrity_token_provider_pre_handler,
-};
-
-static struct kprobe pi_api_kp = {
-	.symbol_name = "Java_com_google_android_play_integrity_IntegrityApi_nativeCall",
-	.pre_handler = integrity_api_pre_handler,
-};
-
-static struct kprobe pi_error_kp = {
-	.symbol_name = "Java_com_google_android_play_integrity_IntegrityApi_nativeHandleError",
-	.pre_handler = integrity_error_pre_handler,
-};
-
-static struct kprobe pi_core_kp = {
-	.symbol_name = "Java_com_google_android_play_core_integrity_IntegrityManager_nativeRequest",
-	.pre_handler = play_core_pre_handler,
-};
-
-static struct kprobe pi_services_kp = {
-	.symbol_name = "Java_com_google_android_play_services_integrity_IntegrityManager_nativeRequest",
-	.pre_handler = play_services_pre_handler,
-};
-
-static struct kprobe pi_http_kp = {
-	.symbol_name = "http_request",
-	.pre_handler = http_request_pre_handler,
-};
-
-static struct kprobe pi_nonce_kp = {
-	.symbol_name = "nonce_validate",
-	.pre_handler = nonce_validation_pre_handler,
-};
 
 // ============================================================================
 // Initialization

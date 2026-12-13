@@ -86,16 +86,6 @@ static int biometric_binder_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	return 0;
 }
 
-static struct kprobe biometric_smc_kp = {
-	.symbol_name = "smc_call",
-	.pre_handler = biometric_smc_pre_handler,
-};
-
-static struct kprobe biometric_binder_kp = {
-	.symbol_name = "binder_transaction",
-	.pre_handler = biometric_binder_pre_handler,
-};
-
 // ============================================================================
 // Biometric JNI Interception
 // ============================================================================
@@ -107,11 +97,6 @@ static int biometric_jni_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	}
 	return 0;
 }
-
-static struct kprobe biometric_jni_kp = {
-	.symbol_name = "Java_com_android_biometric_BiometricPrompt_authenticate",
-	.pre_handler = biometric_jni_pre_handler,
-};
 
 // ============================================================================
 // Initialization

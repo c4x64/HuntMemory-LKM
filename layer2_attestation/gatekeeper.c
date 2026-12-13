@@ -90,16 +90,6 @@ static int gatekeeper_binder_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	return 0;
 }
 
-static struct kprobe gatekeeper_smc_kp = {
-	.symbol_name = "smc_call",
-	.pre_handler = gatekeeper_smc_pre_handler,
-};
-
-static struct kprobe gatekeeper_binder_kp = {
-	.symbol_name = "binder_transaction",
-	.pre_handler = gatekeeper_binder_pre_handler,
-};
-
 // ============================================================================
 // Gatekeeper JNI Interception
 // ============================================================================
@@ -111,11 +101,6 @@ static int gatekeeper_jni_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	}
 	return 0;
 }
-
-static struct kprobe gatekeeper_jni_kp = {
-	.symbol_name = "Java_com_android_keystore_Gatekeeper_enroll",
-	.pre_handler = gatekeeper_jni_pre_handler,
-};
 
 // ============================================================================
 // Initialization

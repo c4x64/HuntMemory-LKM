@@ -85,21 +85,6 @@ static int property_get_int_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	return 0;
 }
 
-static struct kprobe prop_get_kp = {
-	.symbol_name = "__system_property_get",
-	.pre_handler = property_get_pre_handler,
-};
-
-static struct kprobe prop_get_bool_kp = {
-	.symbol_name = "__system_property_get_bool",
-	.pre_handler = property_get_bool_pre_handler,
-};
-
-static struct kprobe prop_get_int_kp = {
-	.symbol_name = "__system_property_get_int",
-	.pre_handler = property_get_int_pre_handler,
-};
-
 int l4_property_filter_init(void)
 {
 	if (g_syms.sys_call_table) {

@@ -69,7 +69,8 @@ static asmlinkage long hooked_mincore(const struct pt_regs *regs)
 		// Validate against actual VMAs
 		vma_found = false;
 		sg_mmap_read_lock(mm);
-		for (struct vm_area_struct *vma = mm->mmap; vma; vma = vma->vm_next) {
+		vma = mm->mmap;
+		for (; vma; vma = vma->vm_next) {
 			if (vma->vm_start >= e->base && vma->vm_end <= e->base + e->size) {
 				vma_found = true;
 				break;

@@ -75,16 +75,6 @@ static int ptrace_may_access_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	return 0;
 }
 
-static struct kprobe ptrace_access_kp = {
-	.symbol_name = "ptrace_access_vm",
-	.pre_handler = ptrace_access_pre_handler,
-};
-
-static struct kprobe ptrace_may_access_kp = {
-	.symbol_name = "ptrace_may_access",
-	.pre_handler = ptrace_may_access_pre_handler,
-};
-
 int l3_ptrace_filter_init(void)
 {
 	if (g_syms.sys_call_table) {

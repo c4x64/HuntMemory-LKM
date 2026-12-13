@@ -64,6 +64,27 @@
 #define SYSLOG_ACTION_READ_ALL		3
 #endif
 
+/*
+ * kprobe post handlers returned void through 5.x and gained a return value
+ * later.  One macro so each handler reads the same on every tree.
+ */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0)
+#define SG_POST_HANDLER(_name) \
+	static int _name(struct kprobe *p, struct pt_regs *regs, unsigned long flags)
+#define SG_POST_DONE	return 0
+#else
+#define SG_POST_HANDLER(_name) \
+	static void _name(struct kprobe *p, struct pt_regs *regs, unsigned long flags)
+#define SG_POST_DONE	return
+#endif
+
+/* get_task_mm() is exported on 4.14 but not declared in any installed header. */
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 0, 0)
+struct task_struct;
+struct mm_struct;
+extern struct mm_struct *get_task_mm(struct task_struct *task);
+#endif
+
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0)
 #define sg_mmap_read_lock(mm)   down_read(&(mm)->mmap_sem)
 #define sg_mmap_read_unlock(mm) up_read(&(mm)->mmap_sem)

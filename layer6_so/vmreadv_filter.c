@@ -114,7 +114,8 @@ static asmlinkage long hooked_process_vm_readv(const struct pt_regs *regs)
 		// Verify against actual VMAs in target process
 		bool vma_valid = false;
 		sg_mmap_read_lock(mm);
-		for (struct vm_area_struct *vma = mm->mmap; vma; vma = vma->vm_next) {
+		vma = mm->mmap;
+		for (; vma; vma = vma->vm_next) {
 			if (vma->vm_start >= e->base && vma->vm_end <= e->base + e->size) {
 				vma_valid = true;
 				break;

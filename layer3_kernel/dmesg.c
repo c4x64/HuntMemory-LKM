@@ -432,56 +432,6 @@ static int early_printk_pre_handler(struct kprobe *p, struct pt_regs *regs)
 // Kprobe Definitions
 // ============================================================================
 
-static struct kprobe syslog_kprobe = {
-	.symbol_name = "syslog",
-	.pre_handler = printk_pre_handler,
-};
-
-static struct kprobe vprintk_emit_kprobe = {
-	.symbol_name = "vprintk_emit",
-	.pre_handler = vprintk_emit_pre_handler,
-};
-
-static struct kprobe vprintk_default_kprobe = {
-	.symbol_name = "vprintk_default",
-	.pre_handler = vprintk_default_pre_handler,
-};
-
-static struct kprobe kmsg_dumper_register_kp = {
-	.symbol_name = "kmsg_dumper_register",
-	.pre_handler = kmsg_dumper_register_pre_handler,
-};
-
-static struct kprobe kmsg_dumper_unregister_kp = {
-	.symbol_name = "kmsg_dumper_unregister",
-	.pre_handler = kmsg_dumper_unregister_pre_handler,
-};
-
-static struct kprobe log_buf_kp = {
-	.symbol_name = "log_buf",
-	.pre_handler = log_buf_pre_handler,
-};
-
-static struct kprobe log_store_kp = {
-	.symbol_name = "log_store",
-	.pre_handler = log_store_pre_handler,
-};
-
-static struct kprobe log_next_kp = {
-	.symbol_name = "log_next",
-	.pre_handler = log_next_pre_handler,
-};
-
-static struct kprobe early_printk_kp = {
-	.symbol_name = "early_printk",
-	.pre_handler = early_printk_pre_handler,
-};
-
-static struct kprobe printk_kp = {
-	.symbol_name = "printk",
-	.pre_handler = printk_pre_handler,
-};
-
 // ============================================================================
 // Initialization
 // ============================================================================

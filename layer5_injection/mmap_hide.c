@@ -7,6 +7,7 @@
  */
 
 #include <linux/kernel.h>
+#include <linux/file.h>
 #include <linux/kprobes.h>
 #include <linux/slab.h>
 #include <linux/uaccess.h>

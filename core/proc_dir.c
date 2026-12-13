@@ -128,7 +128,7 @@ int sg_dir_filtered_iterate(struct file *file, struct dir_context *ctx,
 	return ret;
 }
 
-pid_t sg_dir_pid_from_file(struct file *file)
+pid_t sg_dir_pid_from_file(const struct file *file)
 {
 	struct dentry *dentry;
 	struct dentry *parent;

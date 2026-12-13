@@ -2,6 +2,7 @@
 #include <linux/kernel.h>
 #include <linux/kprobes.h>
 #include <linux/fs.h>
+#include <linux/file.h>
 #include <linux/uaccess.h>
 #include <linux/string.h>
 #include <uapi/asm/unistd.h>
@@ -95,21 +96,6 @@ static asmlinkage long hooked_ioctl(const struct pt_regs *regs)
 
 	return rc;
 }
-
-static struct kprobe dm_verity_kp = {
-	.symbol_name = "dm_verity_ioctl",
-	.pre_handler = dm_verity_status_pre_handler,
-};
-
-static struct kprobe fsverity_kp = {
-	.symbol_name = "fsverity_ioctl",
-	.pre_handler = fsverity_ioctl_pre_handler,
-};
-
-static struct kprobe avb_kp = {
-	.symbol_name = "avb_slot_verify",
-	.pre_handler = avb_verify_pre_handler,
-};
 
 int l3_integrity_init(void)
 {
