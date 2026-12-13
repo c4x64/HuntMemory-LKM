@@ -1,0 +1,17 @@
+.DS_Store
+spec
+
+# Kernel module build products
+*.o
+*.ko
+*.mod
+*.mod.c
+*.symvers
+*.order
+.*.cmd
+.*.d
+.tmp_versions/
+modules.builtin
+modules.builtin.modinfo
+Module.symvers
+modules.order

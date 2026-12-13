@@ -1,0 +1,176 @@
+# Singularity Changelog
+
+## v2.1.1 - Correctness Hardening (Unreleased)
+
+- **Seqlock retry**: `sg_state_lookup()` no longer accepts an in-progress
+  write; it retries on an odd sequence and re-reads the state before
+  returning.
+- **Stable hook slots**: hook descriptors are never moved with `memmove`.
+  `struct kprobe` addresses stay stable across adds/removes; removing a
+  name restores the slot. `SG_MAX_HOOKS` raised to 256; hook names are
+  copied into a fixed buffer. Duplicate hook names across layers removed
+  (`l4_*`, `l5_dh_*`, `l2_keystore_*`, `l4_root_*`, `l4_uid_*`).
+- **Writable pointer patching**: `sg_patch_ptr()` makes the target page
+  writable with `apply_to_page_range()`, stores the pointer, restores the
+  original PTE, and flushes the TLB; works on read-only `file_operations` /
+  `seq_operations` in strict-RWX kernels. Legacy `sg_wp_disable`/`enable`
+  remain as no-ops.
+- **`/proc` readdir hooking**: patch the real `proc_root_operations` /
+  `proc_task_operations` `iterate_shared` slots with correct dir_context
+  copy + `pos` writeback; hide root-manager processes by `comm`, not by
+  numeric name; remove the broken local-pointer self-patch; add
+  `proc_root_operations` to the symbol table. Layer 4 `proc_pid_status` /
+  `proc_pid_stat` probes renamed `l4_root_*`/`l4_uid_*`.
+- **`single_open` side table**: `SG_SINGLE_OPENS` raised to 512; when no
+  slot is free the file is left untouched (fail-open), never blanked; dead
+  cursor removed.
+- **Netfilter bounds**: IPv4 TCP/UDP header reads use
+  `skb_header_pointer()`; IP-header length validated; compiled only with
+  `CONFIG_NETFILTER`; add `net_namespace.h`; `/proc/net/{tcp,tcp6,udp,udp6}`
+  output filtering unchanged.
+- **`/proc/<pid>/syscall`**: explicit `linux/sched.h`.
+- **Compactness**: removed now-unused compat `SG_PROC_*_READDIR` macros and
+  duplicate kprobe structs.
+
+## v2.1.0 - Compact Surface Path (Unreleased)
+
+### One Gate for Every Guarded Surface
+- `sg_gate_entry()` is the single per-pid decision point for file, directory
+  and link surfaces; it checks the target's aggregated flags and the owning
+  layer's runtime toggle.
+- `sg_gate_proc_file()` and `sg_gate_seq()` resolve the owner pid from the
+  open file/seq_file; `sg_gate_global()` handles surfaces without an owner.
+- Self-reads no longer feed the adversary classifier; only a different
+  thread group probing the file counts as a probe.
+
+### Per-Pid Flag Cache
+- Aggregated flags are mirrored in a seqlock-protected table, so guarded
+  reads never walk `g_entries` or take `g_entries_lock`.
+- Add/remove rebuild the pid state from the remaining entries.
+
+### Descriptor-Based Filter Registry
+- `struct sg_surface_slot` replaces the fixed `[kind][4]` table: flag, name,
+  layer, function and hit counter per registered filter.
+- `sg_proc_single_register_layer()` is the preferred API;
+  `sg_proc_single_register_flags()` is Layer 6 shorthand.
+- `/proc/singularity/surfaces` and debugfs `surfaces` report registration,
+  flag, layer and hits; `status`/`config` report distinct covered flags.
+
+### Hook Engine
+- Descriptors live in a fixed array so kprobe addresses stay stable.
+  `register_kprobe()` and `unregister_kprobe()` now operate on the same
+  object; the previous stack-copy path left global kprobe lists pointing at
+  dead memory.
+- Mutex-guarded table; reinstall-by-name, failure rollback, unconditional
+  `orig_val` capture and reverse-order teardown.
+- See **v2.1.1** for stable-slot table, no-memmove, writable-PTE restore and
+  correct `/proc` readdir slot patching.
+
+### Flags and Layer 6
+- Added `HK_FLAG_ATTR`, `HK_FLAG_TASK`, `HK_FLAG_EXE`, `HK_FLAG_STATUS`,
+  `HK_FLAG_SYSCALL`, `HK_FLAG_TIMERSLACK`; `HK_FLAG_ALL` is now 43 bits.
+- `/proc/pid/environ` and `/proc/pid/cmdline` use the central gate.
+- `readlink("/proc/pid/fd/N")` is gated from the `proc_fd_link` probe instead
+  of relying on the directory iterator.
+- `/proc/kpageflags` and `/proc/kpagecount` use the global gate and stay
+  read-only.
+- `/proc/pid/status` filters register with `HK_FLAG_STATUS`; Layer 4 and
+  Layer 5 filters are layer-scoped so disabling Layer 6 does not disable them.
+- New `/proc/pid/syscall` filter masks numeric syscall/PC output.
+- Layer 6 network filtering is now wired into the lazy install/uninstall
+  lifecycle instead of being dead code.
+
+### Runtime Control and Compile Fixes
+- `/proc/singularity/control` commands now apply: `ac_threshold`,
+  `verbose_logging`, `watchdog_interval`, `disable_layer`, `enable_layer`,
+  `forensic_clear`.
+- `module_param_named` matches the actual variable names, fixing the
+  `disable_l1`-style mismatch.
+- `proc_ops` files use `proc_open`/`proc_read`/`proc_release`; the invalid
+  `proc_show` field was removed.
+- Forensic probe counting no longer depends on verbose logging; AC
+  classification is no longer circular.
+
+## v2.0.0 - Ultimate Form
+
+### Layer 6: .SO Hiding - Massive Expansion (+14 new filters)
+- **statm_filter.c** - /proc/pid/statm memory statistics sanitization
+- **net_filter.c** - netfilter hooks + /proc/net/tcp/udp port hiding (1337, 31337)
+- **cgroup_filter.c** - /proc/pid/cgroup root tool entry hiding
+- **ns_filter.c** - /proc/pid/ns namespace hiding
+- **environ_filter.c** - /proc/pid/environ LD_PRELOAD/LD_LIBRARY_PATH hiding
+- **cmdline_filter.c** - /proc/pid/cmdline process name spoofing
+- **stat_filter.c** - /proc/pid/stat process name hiding
+- **wchan_filter.c** - /proc/pid/wchan wait channel spoofing
+- **oom_filter.c** - /proc/pid/oom_score & oom_score_adj spoofing
+- **limits_filter.c** - /proc/pid/limits detection logging
+- **io_filter.c** - /proc/pid/io I/O stats monitoring
+- **fdinfo_filter.c** - /proc/pid/fdinfo suspicious fd flag detection
+- **smaps_rollup_filter.c** - /proc/pid/smaps_rollup monitoring
+- **kpageflags_filter.c** - /proc/kpageflags page flag probing
+- **kpagecount_filter.c** - /proc/kpagecount page count probing
+- **numa_maps_filter.c** - /proc/pid/numa_maps NUMA topology monitoring
+
+### Layer 2: Hardware Attestation - Advanced Surfaces (+3 new modules)
+- **keymaster.c** - Keymaster SMC/Binder interception (12 function IDs)
+- **gatekeeper.c** - Gatekeeper SMC/Binder interception (4 function IDs)
+- **weave.c** - Weave/Remote Attestation SMC/Binder interception (3 function IDs)
+
+### Layer 3: Kernel Modification Hiding - New Filters (+2 new)
+- **cpuinfo_filter.c** - /proc/cpuinfo probing detection
+- **version_filter.c** - /proc/version probing detection
+
+### Layer 4: Root Hiding - New Filters (+1 new)
+- **exe_filter.c** - /proc/pid/exe symlink spoofing
+
+### Layer 5: Injection Hiding - Thread Hiding (+1 new)
+- **thread_hide.c** - /proc/pid/task/ thread hiding
+
+### Core Infrastructure Improvements
+- **debugfs.c** - Full debugfs interface (entries, hooks, forensic, config)
+- **module_params.c** - Runtime configurable parameters (disable layers, verbose logging, watchdog interval, AC threshold)
+- **antitamper.c** - Module unload/load protection, security module probing
+- **forensic.c** - Configurable AC detection threshold, verbose logging toggle
+- **watchdog.c** - Configurable check interval via module parameter
+- **symbol_resolver.c** - 9 new symbol resolutions for new filters
+
+### API Extensions
+- **HK_FLAG_SMAPS_ROLLUP** (1<<21)
+- **HK_FLAG_KPAGEFLAGS** (1<<22)
+- **HK_FLAG_KPAGECOUNT** (1<<23)
+- **HK_FLAG_NUMA_MAPS** (1<<24)
+- **HK_FLAG_FDINFO** (1<<25)
+- **HK_FLAG_OOM_SCORE** (1<<16)
+- **HK_FLAG_OOM_ADJ** (1<<17)
+- **HK_FLAG_LIMITS** (1<<18)
+- **HK_FLAG_IO** (1<<19)
+- **HK_FLAG_FSTAB** (1<<20)
+- **HK_FLAG_STAT** (1<<14)
+- **HK_FLAG_WCHAN** (1<<15)
+- **HK_FLAG_ENVIRON** (1<<12)
+- **HK_FLAG_CMDLINE** (1<<13)
+
+### Compatibility Layer Updates
+- Added 9 new symbol definitions to compat_4_19.h
+- Updated symbol table with 9 new file_operations/seq_operations pointers
+- Version-aware symbol resolution for all new surfaces
+
+### Build System
+- Updated Makefile with 20+ new object files
+- Total kernel objects: 73+ (up from 49)
+
+### Testing
+- **test_all_surfaces.c** - Comprehensive test covering 25+ /proc surfaces
+- Updated tests/Makefile with new test target
+- Enhanced integration test scripts
+
+## v1.0.0 - Initial Release
+- Core infrastructure (symbol resolver, hook engine, WP bypass, watchdog, forensic, entry registry, orchestrator)
+- Layer 1: CPU/Arch (cpu_arch, cpu_timing, cpu_cache, cpu_features)
+- Layer 2: Attestation (trustzone_smc, hwbinder, keystore, play_integrity, safetynet)
+- Layer 3: Kernel Hiding (kaudit, dmesg, kmod, integrity, selinux, sysctl)
+- Layer 4: Root Hiding (su_paths, mounts, data_adb, uid_spoof, build_props, root_procs, fstab_filter)
+- Layer 5: Injection Hiding (linker_trace, dlopen_hide, ptrace_inject, zygisk_hide, antidebug)
+- Layer 6: .SO Hiding (maps_filter, mem_filter, vmreadv_filter, getdents_filter, fd_filter, pagemap_filter, mincore_filter, auxv_filter)
+- Userspace API (CLI tool, shared library)
+- Build system and documentation

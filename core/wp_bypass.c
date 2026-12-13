@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Writable-window page patching.
+ *
+ * Kernel function-pointer and const-operations tables live in read-only
+ * memory under CONFIG_STRICT_KERNEL_RWX.  Toggling a global WXN/CR0 flag is
+ * not enough: the target page itself is mapped read-only.  This walks the
+ * kernel page tables with apply_to_page_range(), makes the single target
+ * page writable, stores the pointer, then restores the original PTE and
+ * flushes the TLB entry.
+ *
+ * apply_to_page_range() can allocate page tables, so this must not run with
+ * interrupts disabled or under a spinlock.  Hook install/uninstall run in
+ * process context; nothing here is called from a probe handler.
+ */
+#include <linux/kernel.h>
+#include <linux/mm.h>
+#include <linux/sched/mm.h>
+#include <linux/spinlock.h>
+#include <linux/string.h>
+#include <linux/pgtable.h>
+#include <asm/tlbflush.h>
+#include "singularity_core.h"
+
+struct sg_pte_fix {
+	pte_t saved;
+	bool saved_valid;
+};
+
+static int sg_pte_make_rw(pte_t *ptep, unsigned long addr, void *data)
+{
+	struct sg_pte_fix *fix = data;
+	pte_t pte = READ_ONCE(*ptep);
+
+	fix->saved = pte;
+	fix->saved_valid = true;
+	set_pte(ptep, pte_mkwrite(pte_mkdirty(pte)));
+	return 0;
+}
+
+static int sg_pte_restore(pte_t *ptep, unsigned long addr, void *data)
+{
+	struct sg_pte_fix *fix = data;
+
+	set_pte(ptep, fix->saved);
+	return 0;
+}
+
+void sg_patch_ptr(void **slot, void *val)
+{
+	unsigned long addr = (unsigned long)slot;
+	unsigned long start = addr & PAGE_MASK;
+	unsigned long len = PAGE_SIZE;
+	struct sg_pte_fix fix;
+
+	memset(&fix, 0, sizeof(fix));
+
+	if (apply_to_page_range(&init_mm, start, len, sg_pte_make_rw,
+				&fix) != 0)
+		fix.saved_valid = false;
+
+	smp_wmb();
+	WRITE_ONCE(*slot, val);
+	smp_wmb();
+
+	if (fix.saved_valid)
+		apply_to_page_range(&init_mm, start, len, sg_pte_restore,
+				    &fix);
+	flush_tlb_kernel_range(start, start + len);
+}
+
+/* Legacy interface retained for callers outside the hook engine. */
+unsigned long sg_wp_disable(unsigned long *irq_flags)
+{
+	if (irq_flags)
+		*irq_flags = 0;
+	return 0;
+}
+
+void sg_wp_enable(unsigned long saved, unsigned long irq_flags)
+{
+}

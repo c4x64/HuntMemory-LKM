@@ -1,0 +1,63 @@
+/* SPDX-License-Identifier: GPL-2.0 */
+#ifndef _COMPAT_4_19_H
+#define _COMPAT_4_19_H
+
+#include <linux/version.h>
+
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 7, 0)
+#define SG_USE_KPROBE_KALLSYMS 0
+#else
+#define SG_USE_KPROBE_KALLSYMS 1
+#endif
+
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0)
+#define sg_mmap_read_lock(mm)   down_read(&(mm)->mmap_sem)
+#define sg_mmap_read_unlock(mm) up_read(&(mm)->mmap_sem)
+#else
+#define sg_mmap_read_lock(mm)   mmap_read_lock(mm)
+#define sg_mmap_read_unlock(mm) mmap_read_unlock(mm)
+#endif
+
+#define SG_MAPS_OPS_PRIMARY   "proc_pid_maps_operations"
+#define SG_MAPS_OPS_FALLBACK  "proc_map_operations"
+#define SG_SMAPS_OPS_NAME     "proc_pid_smaps_operations"
+#define SG_MOUNTS_OPS_NAME    "mounts_op"
+#define SG_MOUNTINFO_OPS_NAME "mountinfo_op"
+#define SG_MODULES_OPS_NAME   "modules_op"
+#define SG_CPUINFO_OPS_NAME   "cpuinfo_op"
+#define SG_FD_OPS_NAME        "proc_fd_seq_operations"
+#define SG_FDINFO_OPS_NAME    "proc_fdinfo_seq_operations"
+#define SG_UNIX_SEQ_OPS       "unix_seq_ops"
+#define SG_STATM_FOPS_NAME    "proc_pid_statm_operations"
+#define SG_CGROUP_FOPS_NAME   "proc_cgroup_operations"
+#define SG_NS_FOPS_NAME       "proc_ns_operations"
+#define SG_ENVIRON_FOPS_NAME  "proc_environ_operations"
+#define SG_CMDLINE_FOPS_NAME  "proc_pid_cmdline_operations"
+#define SG_STAT_FOPS_NAME     "proc_pid_stat_operations"
+#define SG_WCHAN_FOPS_NAME    "proc_pid_wchan_operations"
+#define SG_OOM_SCORE_FOPS_NAME "proc_oom_score_operations"
+#define SG_OOM_SCORE_ADJ_FOPS_NAME "proc_oom_score_adj_operations"
+#define SG_LIMITS_FOPS_NAME   "proc_limits_operations"
+#define SG_IO_FOPS_NAME       "proc_io_operations"
+#define SG_FSTAB_FOPS_NAME    "proc_fstab_operations"
+#define SG_SMAPS_ROLLUP_FOPS_NAME "proc_smaps_rollup_operations"
+#define SG_KPAGEFLAGS_FOPS_NAME "proc_kpageflags_operations"
+#define SG_KPAGECOUNT_FOPS_NAME "proc_kpagecount_operations"
+#define SG_NUMA_MAPS_FOPS_NAME "proc_numa_maps_operations"
+#define SG_VERSION_OPS_NAME   "proc_version_operations"
+#define SG_MOUNTINFO_FOPS_NAME "proc_mountinfo_operations"
+#define SG_CWD_FOPS_NAME      "proc_cwd_operations"
+#define SG_ROOT_FOPS_NAME     "proc_root_operations"
+#define SG_SESSIONID_FOPS_NAME "proc_sessionid_operations"
+#define SG_LOGINUID_FOPS_NAME "proc_loginuid_operations"
+#define SG_COMM_FOPS_NAME     "proc_comm_operations"
+#define SG_COREDUMP_FILTER_FOPS_NAME "proc_coredump_filter_operations"
+#define SG_OOM_ADJ_FOPS_NAME  "proc_oom_adj_operations"
+#define SG_PERSONALITY_FOPS_NAME "proc_personality_operations"
+#define SG_SCHED_FOPS_NAME    "proc_sched_operations"
+#define SG_CPUSET_FOPS_NAME   "proc_cpuset_operations"
+
+#define SG_NETFILTER_IPV4_H   <linux/netfilter_ipv4.h>
+#define SG_NETFILTER_IPV6_H   <linux/netfilter_ipv6.h>
+
+#endif /* _COMPAT_4_19_H */

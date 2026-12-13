@@ -1,0 +1,76 @@
+# Singularity — Ultimate Form Kernel Platform
+
+A unified kernel-level system that makes a modified Android device indistinguishable from a stock, unmodified, unrooted device to any software-based observer — including game anticheat, OS integrity systems, hardware attestation, and any process running in normal world — while simultaneously providing guaranteed invisible code injection into any target process.
+
+## Architecture
+
+### Six-Layer Defense-in-Depth
+
+| Layer | Purpose | Status |
+|-------|---------|--------|
+| **L1: CPU/Arch** | CPU register spoofing, timing jitter, cache topology, feature flags | ✅ Implemented |
+| **L2: Attestation** | TrustZone SMC, hwBinder, Keystore, Play Integrity, SafetyNet | ✅ Implemented |
+| **L3: Kernel Hiding** | Audit logs, dmesg, module list, dm-verity/fs-verity, SELinux | ✅ Implemented |
+| **L4: Root Hiding** | su paths, mounts, /data/adb, UID spoofing, build props, root procs | ✅ Implemented |
+| **L5: Injection Hiding** | Linker traces, dlopen audit, ptrace artifacts, Zygisk | ✅ Implemented |
+| **L6: .SO Hiding** | maps, mem, vm_readv, getdents, fd, pagemap, mincore, auxv | ✅ Implemented |
+
+### Core Infrastructure
+
+- **Symbol Resolver** — kprobe-based kallsyms lookup (5.7+), version-aware
+- **Hook Engine** — fnptr, syscall table, ftrace, kprobe strategies
+- **WP Bypass** — ARM64 SCTLR_EL1 WP bit, x86_64 CR0.WP
+- **Watchdog** — 500ms integrity verification, self-repair, do_exit hook
+- **Forensic Logger** — Ring buffer, AC PID auto-detection, probe tracking
+- **Entry Registry** — Per-injection state, VA/inode resolution, checksum
+- **Orchestrator** — Strict init order (L1→L6), inject/exit notification
+
+## Build
+
+```bash
+export KDIR=/path/to/android/kernel
+make ARCH=arm64 CC=clang CROSS_COMPILE=aarch64-linux-android-
+```
+
+## Userspace API
+
+```c
+// Inject a library into target process
+struct hk_inject_req req = { .pid = target_pid, .so_path = "/path/lib.so", .flags = HK_FLAG_ALL };
+ioctl(fd, SINGULARITY_INJECT, &req);
+
+// Remove injection
+struct hk_exit_req req = { .pid = target_pid, .so_path = "/path/lib.so" };
+ioctl(fd, SINGULARITY_EXIT, &req);
+
+// Dump forensic log
+struct sg_forensic_dump_req dump = { .max_records = 256, .records_ptr = (uint64_t)buffer };
+ioctl(fd, SINGULARITY_FORENSIC_DUMP, &dump);
+```
+
+Device node: `/dev/singularity` (mode 0600, CAP_SYS_ADMIN required)
+
+## Design Principles
+
+1. **Bottom-up guarantee** — No layer works without the layer below it
+2. **Single entry point** — Only `inject()` and `exit()` exposed to userspace
+3. **Deception over deletion** — Always answer with indistinguishable lies
+4. **Zero trust in any layer** — Each layer stands alone
+5. **Adversary-scoped** — Game anticheat at EL0; TZ/hypervisor are surfaces to intercept
+6. **Arms race ready** — New detection surfaces add one file, nothing else changes
+
+## What Singularity Is Not
+
+- Not self-hiding (appears in lsmod intentionally)
+- Not a hypervisor (no EL2 drop)
+- Not a TrustZone replacement (intercepts SMC, cannot modify secure world)
+- Not a network layer (no traffic interception, no SSL bypass)
+- Not autonomous (does nothing without explicit inject() call)
+
+## What Singularity Is
+
+The most complete software-layer deception system possible on a Linux/Android kernel running at EL1 — built as a single coherent platform with a two-command API, layered dependency architecture, arms-race-ready hook sections, and a forensic subsystem that tells you what the adversary looked at so you can close the next surface before they exploit it.
+
+The roof is the .so hider. The foundation is the CPU. Every layer between them is load-bearing. Remove any one of them and the whole guarantee collapses.
+
+This is Singularity.
