@@ -31,7 +31,6 @@ static asmlinkage long hooked_mmap(const struct pt_regs *regs)
 	unsigned long prot = PT_REGS_ARG2(regs);
 	unsigned long flags = PT_REGS_ARG3(regs);
 	unsigned long fd = PT_REGS_ARG4(regs);
-	unsigned long off = PT_REGS_ARG5(regs);
 	char path[256];
 
 	if (sg_entry_find_pid_any(current->tgid) && fd != (unsigned long)-1) {
@@ -153,9 +152,7 @@ static asmlinkage long hooked_mremap(const struct pt_regs *regs)
 {
 	unsigned long old_addr = PT_REGS_ARG0(regs);
 	unsigned long old_len = PT_REGS_ARG1(regs);
-	unsigned long new_len = PT_REGS_ARG2(regs);
 	unsigned long flags = PT_REGS_ARG3(regs);
-	unsigned long new_addr = PT_REGS_ARG4(regs);
 
 	if (sg_entry_find_pid_any(current->tgid)) {
 		struct sg_entry *e;

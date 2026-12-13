@@ -89,7 +89,6 @@ static int hooked_cpuinfo_show(struct seq_file *m, void *v)
 					// Replace with stock features
 					const char *stock_features = "fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm jscvt fcma lrcpc dcpop sha3 sm3 sm4 asimddp sha512 sve sve2 sveaes svepmull svebitperm svesha3 svesm4 flagm ssbs paca pacg";
 					size_t stock_len = strlen(stock_features);
-					size_t prefix_len = features_start - (m->buf + before);
 					size_t suffix_len = features_end - features_start;
 					
 					if (stock_len != suffix_len) {

@@ -86,7 +86,6 @@ struct integrity_token {
 	char *verdict_json;
 };
 
-static struct integrity_token g_last_token = {0};
 
 static char *forge_integrity_token(const char *nonce, const char *package_name, long version_code)
 {
@@ -127,10 +126,7 @@ static int validate_nonce(const char *nonce, size_t len)
 
 static int integrity_native_pre_handler(struct kprobe *p, struct pt_regs *regs)
 {
-	void *env = (void *)PT_REGS_ARG0(regs);
-	void *thiz = (void *)PT_REGS_ARG1(regs);
 	void *nonce = (void *)PT_REGS_ARG2(regs);
-	void *cloud_project_number = (void *)PT_REGS_ARG3(regs);
 	void *callback = (void *)PT_REGS_ARG4(regs);
 
 	if (!sg_forensic_is_ac_pid(current->tgid))

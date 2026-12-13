@@ -19,10 +19,6 @@
 static int sn_attest_pre_handler(struct kprobe *p, struct pt_regs *regs)
 {
 	void *env = (void *)PT_REGS_ARG0(regs);
-	void *thiz = (void *)PT_REGS_ARG1(regs);
-	void *nonce = (void *)PT_REGS_ARG2(regs);
-	void *api_key = (void *)PT_REGS_ARG3(regs);
-	void *callback = (void *)PT_REGS_ARG4(regs);
 
 	if (sg_forensic_is_ac_pid(current->tgid)) {
 		sg_forensic_log(current->pid, "safetynet", "attest_call", 0);

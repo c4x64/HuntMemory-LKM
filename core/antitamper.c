@@ -41,7 +41,6 @@ static asmlinkage long hooked_finit_module(const struct pt_regs *regs)
 
 static asmlinkage long hooked_init_module(const struct pt_regs *regs)
 {
-	void __user *umod = (void __user *)PT_REGS_ARG0(regs);
 	unsigned long len = (unsigned long)PT_REGS_ARG1(regs);
 	const char __user *uargs = (const char __user *)PT_REGS_ARG2(regs);
 

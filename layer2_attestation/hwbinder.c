@@ -63,7 +63,6 @@ static asmlinkage long hooked_ioctl(const struct pt_regs *regs)
 	unsigned long arg = PT_REGS_ARG2(regs);
 	struct file *file;
 	char *kbuf = NULL;
-	long rc;
 	size_t copy_len = 0;
 
 	if (!orig_ioctl)

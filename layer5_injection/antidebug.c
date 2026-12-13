@@ -75,7 +75,6 @@ static asmlinkage long hooked_kill(const struct pt_regs *regs)
 static asmlinkage long hooked_tgkill(const struct pt_regs *regs)
 {
 	pid_t tgid = PT_REGS_ARG0(regs);
-	pid_t tid = PT_REGS_ARG1(regs);
 	int sig = PT_REGS_ARG2(regs);
 
 	if (sg_entry_find_pid_any(tgid) && sig == SIGKILL) {
