@@ -38,7 +38,6 @@ struct rot_profile {
 	const char *root_cert_pem;
 	const char *ca_cert_pem;
 	
-	int rot_version;
 	int security_level;
 } g_rot_profile = {
 	.rot_vendor = "Google",
@@ -49,7 +48,6 @@ struct rot_profile {
 	.root_key_hash = "SHA256:a1b2c3d4e5f6...",
 	.root_cert_pem = "-----BEGIN CERTIFICATE-----\nMIID...stock RoT cert...\n-----END CERTIFICATE-----",
 	.ca_cert_pem = "-----BEGIN CERTIFICATE-----\nMIID...Google RoT CA...\n-----END CERTIFICATE-----",
-	.rot_version = 2,
 	.security_level = 3,
 };
 
