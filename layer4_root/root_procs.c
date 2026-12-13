@@ -122,15 +122,17 @@ static int run_hidden_readdir(int (*orig)(struct file *,
 					  struct dir_context *),
 			      struct file *file, struct dir_context *ctx)
 {
-	struct hidden_readdir_ctx hctx;
+	struct hidden_readdir_ctx hctx = {
+		.ctx = {
+			.actor = hidden_actor,
+			.pos = ctx->pos,
+		},
+		.orig = ctx,
+	};
 	int ret;
 
 	if (!orig)
 		return -ENOENT;
-
-	hctx.ctx = *ctx;
-	hctx.ctx.actor = hidden_actor;
-	hctx.orig = ctx;
 
 	ret = orig(file, &hctx.ctx);
 	ctx->pos = hctx.ctx.pos;
