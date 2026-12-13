@@ -9,6 +9,15 @@
 #define BINDER_WRITE_READ       0xC0186201
 #define BINDER_SET_CONTEXT_MGR  0x40046204
 
+struct sg_binder_write_read {
+	__u64 write_size;
+	__u64 write_consumed;
+	__u64 write_buffer;
+	__u64 read_size;
+	__u64 read_consumed;
+	__u64 read_buffer;
+};
+
 #define IFACE_KEYMASTER         "android.hardware.keymaster.IKeymasterDevice"
 #define IFACE_KEYMINT           "android.hardware.security.keymint.IKeyMintDevice"
 #define IFACE_GATEKEEPER        "android.hardware.gatekeeper.IGatekeeper"
@@ -67,7 +76,7 @@ static asmlinkage long hooked_ioctl(const struct pt_regs *regs)
 
 	if (file->f_path.dentry &&
 	    strncmp(file->f_path.dentry->d_name.name, "hwbinder", 8) == 0) {
-		struct binder_write_read bwr;
+		struct sg_binder_write_read bwr;
 
 		if (copy_from_user(&bwr, (void __user *)arg, sizeof(bwr)) == 0) {
 			if (bwr.write_size > 0 && bwr.write_buffer) {
