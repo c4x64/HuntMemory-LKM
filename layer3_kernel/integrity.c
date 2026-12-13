@@ -11,6 +11,13 @@
 #define FS_IOC_GET_VERITY       0x8004660D
 #define FS_IOC_MEASURE_VERITY   0xC004660E
 
+struct fsverity_metadata {
+	__u32 version;
+	__u32 hash_algorithm;
+	__u32 block_size;
+	__u32 salt_size;
+};
+
 static sg_syscall_fn_t orig_ioctl;
 
 static int dm_verity_status_pre_handler(struct kprobe *p, struct pt_regs *regs)
