@@ -3,6 +3,7 @@
 #include <linux/uaccess.h>
 #include <linux/string.h>
 #include <linux/kprobes.h>
+#include <linux/dirent.h>
 #include <uapi/asm/unistd.h>
 #include "singularity_core.h"
 
