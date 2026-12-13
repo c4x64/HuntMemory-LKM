@@ -60,6 +60,10 @@
 #define ARM_SMCCC_RET_NOT_SUPPORTED	((unsigned long)-1)
 #endif
 
+#ifndef SYSLOG_ACTION_READ_ALL
+#define SYSLOG_ACTION_READ_ALL		3
+#endif
+
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0)
 #define sg_mmap_read_lock(mm)   down_read(&(mm)->mmap_sem)
 #define sg_mmap_read_unlock(mm) up_read(&(mm)->mmap_sem)
