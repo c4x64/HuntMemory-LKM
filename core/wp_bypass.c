@@ -90,16 +90,28 @@ void sg_patch_ptr(void **slot, void *val)
 
 	memset(&fix, 0, sizeof(fix));
 
-	if (apply_to_page_range(mm, start, len, sg_pte_make_rw,
-				&fix) != 0)
-		fix.saved_valid = false;
+	if (apply_to_page_range(mm, start, len, sg_pte_make_rw, &fix) != 0 ||
+	    !fix.saved_valid) {
+		/*
+		 * The store below faults if the PTE is still read-only, so
+		 * fail closed instead of taking the machine down.
+		 */
+		pr_warn_ratelimited(SG_LOG_TAG
+				    ": no write window at %lx, hook skipped\n",
+				    addr);
+		return;
+	}
 
-	smp_wmb();
+	/*
+	 * A writable PTE is not enough: every CPU still holds the read-only
+	 * translation until it is invalidated, and the store would fault on
+	 * a stale entry.  This is what the old code missed.
+	 */
+	flush_tlb_kernel_range(start, start + len);
+
 	WRITE_ONCE(*slot, val);
-	smp_wmb();
 
-	if (fix.saved_valid)
-		apply_to_page_range(mm, start, len, sg_pte_restore, &fix);
+	apply_to_page_range(mm, start, len, sg_pte_restore, &fix);
 	flush_tlb_kernel_range(start, start + len);
 }
 
