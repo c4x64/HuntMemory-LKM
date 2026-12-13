@@ -3,6 +3,7 @@
 #include <linux/kprobes.h>
 #include <linux/string.h>
 #include <linux/uaccess.h>
+#include <linux/utsname.h>
 #include "singularity_core.h"
 
 static int uname_pre_handler(struct kprobe *p, struct pt_regs *regs)
