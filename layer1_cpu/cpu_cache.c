@@ -129,6 +129,26 @@ static ssize_t cache_attr_show(struct kobject *kobj, struct kobj_attribute *attr
 	return sprintf(buf, "0\n");
 }
 
+#define SG_CACHE_SHOW(_name)						\
+static ssize_t _name##_show(struct kobject *kobj,			\
+			    struct kobj_attribute *attr, char *buf)	\
+{									\
+	return cache_attr_show(kobj, attr, buf);			\
+}
+
+SG_CACHE_SHOW(size)
+SG_CACHE_SHOW(level)
+SG_CACHE_SHOW(type)
+SG_CACHE_SHOW(coherency_line_size)
+SG_CACHE_SHOW(number_of_sets)
+SG_CACHE_SHOW(ways_of_associativity)
+SG_CACHE_SHOW(physical_line_partition)
+SG_CACHE_SHOW(sets)
+SG_CACHE_SHOW(line_size)
+SG_CACHE_SHOW(ways)
+SG_CACHE_SHOW(size_kb)
+SG_CACHE_SHOW(line_size_bytes)
+
 static struct kobj_attribute cache_attrs[] = {
 	__ATTR_RO(size),
 	__ATTR_RO(level),
