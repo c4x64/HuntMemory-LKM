@@ -11,7 +11,6 @@ static struct ctl_table g_sysctl_table[];
 static int proc_do_singularity_version(struct ctl_table *table, int write,
 				       void *buffer, size_t *lenp, loff_t *ppos)
 {
-	char *version = "Singularity Ultimate Form v1.0";
 	return proc_dostring(table, write, buffer, lenp, ppos);
 }
 

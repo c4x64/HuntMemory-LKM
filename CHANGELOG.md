@@ -32,8 +32,12 @@ compiled and modpost-clean against that tree.
   `layer2_attestation/safetynet.c`, duplicate `rot_version` member in
   `layer2_attestation/rot.c` (one string, one int), undeclared
   `g_l5_linker_active`, `l3_utsname_install` called instead of
-  `l3_utsname_init`, and cache sysfs `_show` handlers referenced but never
-  defined.
+  `l3_utsname_init`, cache sysfs `_show` handlers referenced but never
+  defined, `fget()` called without a prototype in four files (implicit-int
+  truncating `struct file *`), and `pid << 32` on a 32-bit `int` in the
+  timing jitter seed.
+- **Compactness**: 187 unregistered `struct kprobe` descriptors and their
+  dead argument locals removed; no behaviour change.
 - **CI**: `.github/workflows/build.yml` builds the module against
   `customKernelF22` with ZyC clang 14 — headers-only compile check first
   (fails fast), then a full `make modules` for a real `Module.symvers`, then

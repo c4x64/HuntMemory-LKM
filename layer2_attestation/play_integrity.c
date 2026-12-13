@@ -127,7 +127,6 @@ static int validate_nonce(const char *nonce, size_t len)
 static int integrity_native_pre_handler(struct kprobe *p, struct pt_regs *regs)
 {
 	void *nonce = (void *)PT_REGS_ARG2(regs);
-	void *callback = (void *)PT_REGS_ARG4(regs);
 
 	if (!sg_forensic_is_ac_pid(current->tgid))
 		return 0;

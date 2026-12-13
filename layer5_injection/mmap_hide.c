@@ -26,10 +26,6 @@ static sg_syscall_fn_t orig_mprotect;
 
 static asmlinkage long hooked_mmap(const struct pt_regs *regs)
 {
-	unsigned long addr = PT_REGS_ARG0(regs);
-	unsigned long len = PT_REGS_ARG1(regs);
-	unsigned long prot = PT_REGS_ARG2(regs);
-	unsigned long flags = PT_REGS_ARG3(regs);
 	unsigned long fd = PT_REGS_ARG4(regs);
 	char path[256];
 
@@ -85,12 +81,7 @@ static sg_syscall_fn_t orig_mmap2;
 
 static asmlinkage long hooked_mmap2(const struct pt_regs *regs)
 {
-	unsigned long addr = PT_REGS_ARG0(regs);
-	unsigned long len = PT_REGS_ARG1(regs);
-	unsigned long prot = PT_REGS_ARG2(regs);
-	unsigned long flags = PT_REGS_ARG3(regs);
 	unsigned long fd = PT_REGS_ARG4(regs);
-	unsigned long pgoff = PT_REGS_ARG5(regs);
 	char path[256];
 
 	if (sg_entry_find_pid_any(current->tgid) && fd != (unsigned long)-1) {
@@ -152,7 +143,6 @@ static asmlinkage long hooked_mremap(const struct pt_regs *regs)
 {
 	unsigned long old_addr = PT_REGS_ARG0(regs);
 	unsigned long old_len = PT_REGS_ARG1(regs);
-	unsigned long flags = PT_REGS_ARG3(regs);
 
 	if (sg_entry_find_pid_any(current->tgid)) {
 		struct sg_entry *e;
@@ -186,7 +176,6 @@ static asmlinkage long hooked_msync(const struct pt_regs *regs)
 {
 	unsigned long start = PT_REGS_ARG0(regs);
 	size_t len = PT_REGS_ARG1(regs);
-	int flags = (int)PT_REGS_ARG2(regs);
 
 	if (sg_entry_find_pid_any(current->tgid)) {
 		struct sg_entry *e;
@@ -246,9 +235,6 @@ static asmlinkage long hooked_remap_file_pages(const struct pt_regs *regs)
 {
 	unsigned long start = PT_REGS_ARG0(regs);
 	unsigned long size = PT_REGS_ARG1(regs);
-	unsigned long prot = PT_REGS_ARG2(regs);
-	unsigned long pgoff = PT_REGS_ARG3(regs);
-	unsigned long flags = PT_REGS_ARG4(regs);
 
 	if (sg_entry_find_pid_any(current->tgid)) {
 		struct sg_entry *e;

@@ -118,7 +118,6 @@ static asmlinkage long hooked_perf_event_open(const struct pt_regs *regs)
 {
 	struct perf_event_attr __user *attr = (struct perf_event_attr __user *)PT_REGS_ARG0(regs);
 	pid_t pid = (pid_t)PT_REGS_ARG1(regs);
-	unsigned long flags = PT_REGS_ARG3(regs);
 
 	if (sg_forensic_is_ac_pid(current->tgid)) {
 		sg_forensic_log(current->pid, "perf_event_open", "blocked_pmu", -EACCES);
@@ -157,7 +156,9 @@ static u64 get_cryptographic_jitter(pid_t pid)
 	// - PID
 	// - CPU ID
 	// - Random seed
-	u64 seed = ktime_get_ns() ^ (pid << 32) ^ (smp_processor_id() << 16) ^ g_timing_state.jitter_seed[smp_processor_id()];
+	u64 seed = ktime_get_ns() ^ ((u64)pid << 32) ^
+		   ((u64)smp_processor_id() << 16) ^
+		   g_timing_state.jitter_seed[smp_processor_id()];
 	
 	// Simple xorshift64*
 	seed ^= seed >> 12;

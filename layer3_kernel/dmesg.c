@@ -304,7 +304,6 @@ static asmlinkage long hooked_syslog(const struct pt_regs *regs)
 {
 	int type = (int)PT_REGS_ARG0(regs);
 	char __user *buf = (char __user *)PT_REGS_ARG1(regs);
-	int len = (int)PT_REGS_ARG2(regs);
 	char *kbuf;
 	long rc;
 

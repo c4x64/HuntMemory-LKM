@@ -18,7 +18,6 @@
 
 static int sn_attest_pre_handler(struct kprobe *p, struct pt_regs *regs)
 {
-	void *env = (void *)PT_REGS_ARG0(regs);
 
 	if (sg_forensic_is_ac_pid(current->tgid)) {
 		sg_forensic_log(current->pid, "safetynet", "attest_call", 0);
@@ -29,7 +28,6 @@ static int sn_attest_pre_handler(struct kprobe *p, struct pt_regs *regs)
 
 static int sn_jws_pre_handler(struct kprobe *p, struct pt_regs *regs)
 {
-	void *env = (void *)PT_REGS_ARG0(regs);
 	void *payload = (void *)PT_REGS_ARG1(regs);
 
 	if (sg_forensic_is_ac_pid(current->tgid) && payload) {

@@ -101,7 +101,6 @@ static int prop_get_bool_pre_handler(struct kprobe *p, struct pt_regs *regs)
 {
 	const char *key = (const char *)PT_REGS_ARG0(regs);
 	bool *value = (bool *)PT_REGS_ARG1(regs);
-	bool default_val = (bool)PT_REGS_ARG2(regs);
 	int i;
 
 	if (sg_forensic_is_ac_pid(current->tgid) && key && value) {
@@ -193,7 +192,6 @@ static int prop_service_pre_handler(struct kprobe *p, struct pt_regs *regs)
 static int prop_set_pre_handler(struct kprobe *p, struct pt_regs *regs)
 {
 	const char *key = (const char *)PT_REGS_ARG0(regs);
-	const char *value = (const char *)PT_REGS_ARG1(regs);
 
 	if (sg_forensic_is_ac_pid(current->tgid) && key) {
 		// Log but allow

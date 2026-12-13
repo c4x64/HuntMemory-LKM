@@ -16,7 +16,6 @@ static sg_syscall_fn_t orig_init_module;
 static asmlinkage long hooked_delete_module(const struct pt_regs *regs)
 {
 	const char __user *name_user = (const char __user *)PT_REGS_ARG0(regs);
-	int flags = (int)PT_REGS_ARG1(regs);
 	char name[64];
 
 	if (name_user && strncpy_from_user(name, name_user, sizeof(name)) > 0) {
@@ -33,7 +32,6 @@ static asmlinkage long hooked_finit_module(const struct pt_regs *regs)
 {
 	int fd = (int)PT_REGS_ARG0(regs);
 	const char __user *uargs = (const char __user *)PT_REGS_ARG1(regs);
-	int flags = (int)PT_REGS_ARG2(regs);
 
 	sg_forensic_log(current->pid, "antitamper", "finit_module_probed", fd);
 	return orig_finit_module ? orig_finit_module(regs) : -ENOSYS;

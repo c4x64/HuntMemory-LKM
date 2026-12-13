@@ -167,8 +167,6 @@ static int keystore_set_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	if (!sg_forensic_is_ac_pid(current->tgid))
 		return 0;
 
-	char *key = (char *)PT_REGS_ARG0(regs);
-	char *value = (char *)PT_REGS_ARG1(regs);
 
 	// Log but allow
 	sg_forensic_log(current->pid, "keystore", "set_intercepted", 0);

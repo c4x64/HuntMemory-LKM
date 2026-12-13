@@ -59,7 +59,6 @@ static asmlinkage long hooked_socket(const struct pt_regs *regs)
 
 static asmlinkage long hooked_connect(const struct pt_regs *regs)
 {
-	unsigned int fd = PT_REGS_ARG0(regs);
 	struct sockaddr __user *uaddr =
 		(struct sockaddr __user *)PT_REGS_ARG1(regs);
 	int addrlen = PT_REGS_ARG2(regs);

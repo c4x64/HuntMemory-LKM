@@ -23,7 +23,6 @@ static int (*orig_dlopen_audit)(const char *path, int flags, void *handle);
 static int dlopen_pre_handler(struct kprobe *p, struct pt_regs *regs)
 {
 	const char *path = (const char *)PT_REGS_ARG0(regs);
-	int flags = (int)PT_REGS_ARG1(regs);
 
 	if (sg_entry_find_pid_any(current->tgid) && path) {
 		if (strstr(path, ".so")) {
@@ -61,7 +60,6 @@ static int audit_pre_handler(struct kprobe *p, struct pt_regs *regs)
 static int android_dlopen_ext_pre_handler(struct kprobe *p, struct pt_regs *regs)
 {
 	const char *path = (const char *)PT_REGS_ARG0(regs);
-	int flags = (int)PT_REGS_ARG1(regs);
 
 	if (sg_entry_find_pid_any(current->tgid) && path) {
 		if (strstr(path, ".so")) {
@@ -99,7 +97,6 @@ static int dlclose_pre_handler(struct kprobe *p, struct pt_regs *regs)
 
 static int dlsym_pre_handler(struct kprobe *p, struct pt_regs *regs)
 {
-	void *handle = (void *)PT_REGS_ARG0(regs);
 	const char *symbol = (const char *)PT_REGS_ARG1(regs);
 
 	if (sg_entry_find_pid_any(current->tgid) && symbol) {

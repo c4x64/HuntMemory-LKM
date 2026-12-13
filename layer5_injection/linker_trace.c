@@ -122,7 +122,6 @@ SG_POST_HANDLER(dlopen_post_handler)
 
 static int dlsym_pre_handler(struct kprobe *p, struct pt_regs *regs)
 {
-	void *handle = (void *)PT_REGS_ARG0(regs);
 	const char *symbol = (const char *)PT_REGS_ARG1(regs);
 
 	if (sg_entry_find_pid_any(current->tgid) && symbol) {
