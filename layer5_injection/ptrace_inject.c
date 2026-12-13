@@ -11,7 +11,12 @@
 #include <linux/string.h>
 #include <linux/kprobes.h>
 #include <linux/sched.h>
+#include <linux/version.h>
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 15, 0)
 #include <linux/prctl.h>
+#else
+#include <uapi/linux/prctl.h>
+#endif
 #include <linux/ptrace.h>
 #include <uapi/asm/unistd.h>
 #include "singularity_core.h"

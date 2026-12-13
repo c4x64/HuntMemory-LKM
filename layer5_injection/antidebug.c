@@ -6,6 +6,7 @@
 #include <linux/ptrace.h>
 #include <linux/uaccess.h>
 #include <uapi/asm/unistd.h>
+#include <uapi/linux/prctl.h>
 #include "singularity_core.h"
 
 static sg_syscall_fn_t orig_ptrace;
