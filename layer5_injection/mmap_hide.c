@@ -12,6 +12,7 @@
 #include <linux/uaccess.h>
 #include <linux/string.h>
 #include <linux/mm.h>
+#include <linux/mman.h>
 #include <linux/sched.h>
 #include "singularity_core.h"
 
