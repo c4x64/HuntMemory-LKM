@@ -13,6 +13,7 @@ static bool g_disable_l5;
 static bool g_disable_l6;
 
 static bool g_verbose_logging;
+static bool g_allow_unload;
 static int g_watchdog_interval_ms = 500;
 static int g_ac_threshold = 16;
 
@@ -36,6 +37,9 @@ MODULE_PARM_DESC(disable_l6, "Disable Layer 6 (.SO Hiding)");
 
 module_param_named(verbose_logging, g_verbose_logging, bool, 0644);
 MODULE_PARM_DESC(verbose_logging, "Enable verbose forensic logging");
+
+module_param_named(allow_unload, g_allow_unload, bool, 0644);
+MODULE_PARM_DESC(allow_unload, "Permit rmmod of this module (recovery knob)");
 
 module_param_named(watchdog_interval_ms, g_watchdog_interval_ms, int, 0644);
 MODULE_PARM_DESC(watchdog_interval_ms, "Watchdog check interval in milliseconds");
@@ -67,6 +71,11 @@ void sg_set_layer_disabled(int layer, bool disabled)
 	case 6: WRITE_ONCE(g_disable_l6, disabled); break;
 	default: break;
 	}
+}
+
+bool sg_allow_unload(void)
+{
+	return READ_ONCE(g_allow_unload);
 }
 
 bool sg_is_verbose_logging(void)

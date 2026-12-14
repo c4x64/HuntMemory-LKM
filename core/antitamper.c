@@ -21,7 +21,7 @@ static asmlinkage long hooked_delete_module(unsigned long a0, unsigned long a1,
 	char name[64];
 
 	if (name_user && strncpy_from_user(name, name_user, sizeof(name)) > 0) {
-		if (strcmp(name, "singularity") == 0) {
+		if (strcmp(name, "singularity") == 0 && !sg_allow_unload()) {
 			sg_forensic_log(current->pid, "antitamper", "delete_module_blocked", -EPERM);
 			return -EPERM;
 		}

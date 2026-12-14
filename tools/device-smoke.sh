@@ -51,6 +51,8 @@ BAD=$("$ADB" shell 'su -c "dmesg"' | grep -E 'Unable to handle|Internal error|ke
 
 "$ADB" shell "su -c 'cat /proc/singularity/status'" 2>/dev/null | head -20
 
+# Anti-tamper refuses delete_module for this module unless the recovery knob is on.
+"$ADB" shell "su -c 'echo 1 > /sys/module/singularity/parameters/allow_unload'" || die "allow_unload"
 "$ADB" shell "su -c 'rmmod singularity'" || die "rmmod"
 sleep 1
 BAD=$("$ADB" shell 'su -c "dmesg"' | tail -n 40 | grep -E 'Unable to handle|Internal error|BUG')

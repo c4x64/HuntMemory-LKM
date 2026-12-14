@@ -223,6 +223,7 @@ int sg_get_ac_threshold(void);
 void sg_module_params_init(void);
 void sg_set_layer_disabled(int layer, bool disabled);
 void sg_set_verbose_logging(bool enabled);
+bool sg_allow_unload(void);
 void sg_set_watchdog_interval(int ms);
 void sg_set_ac_threshold(int threshold);
 
