@@ -38,6 +38,23 @@ compiled and modpost-clean against that tree.
   timing jitter seed.
 - **Compactness**: 187 unregistered `struct kprobe` descriptors and their
   dead argument locals removed; no behaviour change.
+- **Syscall hook ABI**: 4.14 arm64 dispatches `sys_call_table` entries with
+  the raw argument registers in `x0..x5` (`el0_svc_naked` does
+  `ldr x16, [stbl, xscno, lsl #3]` / `blr x16`). `CONFIG_ARCH_HAS_SYSCALL_WRAPPER`
+  only arrives with 4.17, where `x0` becomes `struct pt_regs *`. All 67
+  syscall hooks read `x0` as a pointer and faulted on the first hooked call
+  (`hooked_clock_gettime+0x2c`: `ldr w19, [x0]`, `x0` = `CLOCK_REALTIME`).
+  Hooks now take the raw registers and call the captured original the same
+  way; the `sg_syscall_fn_t` typedef documents the contract and the build
+  stops with `#error` if the source is pointed at a >= 4.17 tree.
+- **Writable-text window**: `sg_patch_ptr()` flushes the kernel TLB between
+  flipping the PTE writable and performing the store, and again after
+  restoring it. A writable PTE is not visible to other CPUs until the stale
+  read-only translation is invalidated; the store faulted with an already
+  writable PTE on the device.
+- **Hook install validation**: `sg_install_hook()` rejects syscall indices
+  outside `[0, __NR_syscalls)` and entries that resolve to NULL instead of
+  patching whatever follows the table.
 - **CI**: `.github/workflows/build.yml` builds the module against
   `customKernelF22` with ZyC clang 14 — headers-only compile check first
   (fails fast), then a full `make modules` for a real `Module.symvers`, then

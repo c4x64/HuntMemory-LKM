@@ -40,39 +40,49 @@ static sg_syscall_fn_t orig_setfsgid;
 #define SPOOFED_UID 10000
 #define SPOOFED_GID 10000
 
-static asmlinkage long hooked_getuid(const struct pt_regs *regs)
+static asmlinkage long hooked_getuid(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
 	if (sg_forensic_is_ac_pid(current->tgid))
 		return SPOOFED_UID;
-	return orig_getuid ? orig_getuid(regs) : 0;
+	return orig_getuid ? orig_getuid(a0, a1, a2, a3, a4, a5) : 0;
 }
 
-static asmlinkage long hooked_geteuid(const struct pt_regs *regs)
+static asmlinkage long hooked_geteuid(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
 	if (sg_forensic_is_ac_pid(current->tgid))
 		return SPOOFED_UID;
-	return orig_geteuid ? orig_geteuid(regs) : 0;
+	return orig_geteuid ? orig_geteuid(a0, a1, a2, a3, a4, a5) : 0;
 }
 
-static asmlinkage long hooked_getgid(const struct pt_regs *regs)
+static asmlinkage long hooked_getgid(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
 	if (sg_forensic_is_ac_pid(current->tgid))
 		return SPOOFED_GID;
-	return orig_getgid ? orig_getgid(regs) : 0;
+	return orig_getgid ? orig_getgid(a0, a1, a2, a3, a4, a5) : 0;
 }
 
-static asmlinkage long hooked_getegid(const struct pt_regs *regs)
+static asmlinkage long hooked_getegid(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
 	if (sg_forensic_is_ac_pid(current->tgid))
 		return SPOOFED_GID;
-	return orig_getegid ? orig_getegid(regs) : 0;
+	return orig_getegid ? orig_getegid(a0, a1, a2, a3, a4, a5) : 0;
 }
 
-static asmlinkage long hooked_getresuid(const struct pt_regs *regs)
+static asmlinkage long hooked_getresuid(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	uid_t __user *ruid = (uid_t __user *)PT_REGS_ARG0(regs);
-	uid_t __user *euid = (uid_t __user *)PT_REGS_ARG1(regs);
-	uid_t __user *suid = (uid_t __user *)PT_REGS_ARG2(regs);
+	uid_t __user *ruid = (uid_t __user *)a0;
+	uid_t __user *euid = (uid_t __user *)a1;
+	uid_t __user *suid = (uid_t __user *)a2;
 
 	if (sg_forensic_is_ac_pid(current->tgid)) {
 		if (ruid && copy_to_user(ruid, &(uid_t){SPOOFED_UID}, sizeof(uid_t)))
@@ -84,14 +94,16 @@ static asmlinkage long hooked_getresuid(const struct pt_regs *regs)
 		sg_forensic_log(current->pid, "getresuid", "spoofed", 0);
 		return 0;
 	}
-	return orig_getresuid ? orig_getresuid(regs) : -ENOSYS;
+	return orig_getresuid ? orig_getresuid(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_getresgid(const struct pt_regs *regs)
+static asmlinkage long hooked_getresgid(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	gid_t __user *rgid = (gid_t __user *)PT_REGS_ARG0(regs);
-	gid_t __user *egid = (gid_t __user *)PT_REGS_ARG1(regs);
-	gid_t __user *sgid = (gid_t __user *)PT_REGS_ARG2(regs);
+	gid_t __user *rgid = (gid_t __user *)a0;
+	gid_t __user *egid = (gid_t __user *)a1;
+	gid_t __user *sgid = (gid_t __user *)a2;
 
 	if (sg_forensic_is_ac_pid(current->tgid)) {
 		if (rgid && copy_to_user(rgid, &(gid_t){SPOOFED_GID}, sizeof(gid_t)))
@@ -103,123 +115,143 @@ static asmlinkage long hooked_getresgid(const struct pt_regs *regs)
 		sg_forensic_log(current->pid, "getresgid", "spoofed", 0);
 		return 0;
 	}
-	return orig_getresgid ? orig_getresgid(regs) : -ENOSYS;
+	return orig_getresgid ? orig_getresgid(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_setuid(const struct pt_regs *regs)
+static asmlinkage long hooked_setuid(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	uid_t uid = (uid_t)PT_REGS_ARG0(regs);
+	uid_t uid = (uid_t)a0;
 	
 	if (sg_forensic_is_ac_pid(current->tgid) && uid == 0) {
 		sg_forensic_log(current->pid, "setuid", "root_attempt_blocked", 0);
 		return -EPERM;
 	}
-	return orig_setuid ? orig_setuid(regs) : -ENOSYS;
+	return orig_setuid ? orig_setuid(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_seteuid(const struct pt_regs *regs)
+static asmlinkage long hooked_seteuid(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	uid_t euid = (uid_t)PT_REGS_ARG0(regs);
+	uid_t euid = (uid_t)a0;
 	
 	if (sg_forensic_is_ac_pid(current->tgid) && euid == 0) {
 		sg_forensic_log(current->pid, "seteuid", "root_attempt_blocked", 0);
 		return -EPERM;
 	}
-	return orig_seteuid ? orig_seteuid(regs) : -ENOSYS;
+	return orig_seteuid ? orig_seteuid(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_setgid(const struct pt_regs *regs)
+static asmlinkage long hooked_setgid(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	gid_t gid = (gid_t)PT_REGS_ARG0(regs);
+	gid_t gid = (gid_t)a0;
 	
 	if (sg_forensic_is_ac_pid(current->tgid) && gid == 0) {
 		sg_forensic_log(current->pid, "setgid", "root_attempt_blocked", 0);
 		return -EPERM;
 	}
-	return orig_setgid ? orig_setgid(regs) : -ENOSYS;
+	return orig_setgid ? orig_setgid(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_setegid(const struct pt_regs *regs)
+static asmlinkage long hooked_setegid(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	gid_t egid = (gid_t)PT_REGS_ARG0(regs);
+	gid_t egid = (gid_t)a0;
 	
 	if (sg_forensic_is_ac_pid(current->tgid) && egid == 0) {
 		sg_forensic_log(current->pid, "setegid", "root_attempt_blocked", 0);
 		return -EPERM;
 	}
-	return orig_setegid ? orig_setegid(regs) : -ENOSYS;
+	return orig_setegid ? orig_setegid(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_setreuid(const struct pt_regs *regs)
+static asmlinkage long hooked_setreuid(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	uid_t ruid = (uid_t)PT_REGS_ARG0(regs);
-	uid_t euid = (uid_t)PT_REGS_ARG1(regs);
+	uid_t ruid = (uid_t)a0;
+	uid_t euid = (uid_t)a1;
 	
 	if (sg_forensic_is_ac_pid(current->tgid) && (ruid == 0 || euid == 0)) {
 		sg_forensic_log(current->pid, "setreuid", "root_attempt_blocked", 0);
 		return -EPERM;
 	}
-	return orig_setreuid ? orig_setreuid(regs) : -ENOSYS;
+	return orig_setreuid ? orig_setreuid(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_setregid(const struct pt_regs *regs)
+static asmlinkage long hooked_setregid(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	gid_t rgid = (gid_t)PT_REGS_ARG0(regs);
-	gid_t egid = (gid_t)PT_REGS_ARG1(regs);
+	gid_t rgid = (gid_t)a0;
+	gid_t egid = (gid_t)a1;
 	
 	if (sg_forensic_is_ac_pid(current->tgid) && (rgid == 0 || egid == 0)) {
 		sg_forensic_log(current->pid, "setregid", "root_attempt_blocked", 0);
 		return -EPERM;
 	}
-	return orig_setregid ? orig_setregid(regs) : -ENOSYS;
+	return orig_setregid ? orig_setregid(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_setresuid(const struct pt_regs *regs)
+static asmlinkage long hooked_setresuid(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	uid_t ruid = (uid_t)PT_REGS_ARG0(regs);
-	uid_t euid = (uid_t)PT_REGS_ARG1(regs);
-	uid_t suid = (uid_t)PT_REGS_ARG2(regs);
+	uid_t ruid = (uid_t)a0;
+	uid_t euid = (uid_t)a1;
+	uid_t suid = (uid_t)a2;
 	
 	if (sg_forensic_is_ac_pid(current->tgid) && (ruid == 0 || euid == 0 || suid == 0)) {
 		sg_forensic_log(current->pid, "setresuid", "root_attempt_blocked", 0);
 		return -EPERM;
 	}
-	return orig_setresuid ? orig_setresuid(regs) : -ENOSYS;
+	return orig_setresuid ? orig_setresuid(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_setresgid(const struct pt_regs *regs)
+static asmlinkage long hooked_setresgid(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	gid_t rgid = (gid_t)PT_REGS_ARG0(regs);
-	gid_t egid = (gid_t)PT_REGS_ARG1(regs);
-	gid_t sgid = (gid_t)PT_REGS_ARG2(regs);
+	gid_t rgid = (gid_t)a0;
+	gid_t egid = (gid_t)a1;
+	gid_t sgid = (gid_t)a2;
 	
 	if (sg_forensic_is_ac_pid(current->tgid) && (rgid == 0 || egid == 0 || sgid == 0)) {
 		sg_forensic_log(current->pid, "setresgid", "root_attempt_blocked", 0);
 		return -EPERM;
 	}
-	return orig_setresgid ? orig_setresgid(regs) : -ENOSYS;
+	return orig_setresgid ? orig_setresgid(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_setfsuid(const struct pt_regs *regs)
+static asmlinkage long hooked_setfsuid(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	uid_t fsuid = (uid_t)PT_REGS_ARG0(regs);
+	uid_t fsuid = (uid_t)a0;
 	
 	if (sg_forensic_is_ac_pid(current->tgid) && fsuid == 0) {
 		sg_forensic_log(current->pid, "setfsuid", "root_attempt_blocked", 0);
 		return -EPERM;
 	}
-	return orig_setfsuid ? orig_setfsuid(regs) : -ENOSYS;
+	return orig_setfsuid ? orig_setfsuid(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_setfsgid(const struct pt_regs *regs)
+static asmlinkage long hooked_setfsgid(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	gid_t fsgid = (gid_t)PT_REGS_ARG0(regs);
+	gid_t fsgid = (gid_t)a0;
 	
 	if (sg_forensic_is_ac_pid(current->tgid) && fsgid == 0) {
 		sg_forensic_log(current->pid, "setfsgid", "root_attempt_blocked", 0);
 		return -EPERM;
 	}
-	return orig_setfsgid ? orig_setfsgid(regs) : -ENOSYS;
+	return orig_setfsgid ? orig_setfsgid(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
 // ============================================================================

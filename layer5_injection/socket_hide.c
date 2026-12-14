@@ -48,20 +48,24 @@ static bool sg_unix_path_is_suspicious(const char *path)
 	       strstr(path, "singularity");
 }
 
-static asmlinkage long hooked_socket(const struct pt_regs *regs)
+static asmlinkage long hooked_socket(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	int domain = PT_REGS_ARG0(regs);
+	int domain = a0;
 
 	if (sg_entry_find_pid_any(current->tgid))
 		sg_forensic_log(current->pid, "socket", "socket_created", domain);
-	return orig_socket ? orig_socket(regs) : -ENOSYS;
+	return orig_socket ? orig_socket(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_connect(const struct pt_regs *regs)
+static asmlinkage long hooked_connect(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
 	struct sockaddr __user *uaddr =
-		(struct sockaddr __user *)PT_REGS_ARG1(regs);
-	int addrlen = PT_REGS_ARG2(regs);
+		(struct sockaddr __user *)a1;
+	int addrlen = a2;
 	sa_family_t family;
 
 	if (!sg_entry_find_pid_any(current->tgid) || !uaddr)
@@ -94,73 +98,89 @@ static asmlinkage long hooked_connect(const struct pt_regs *regs)
 		}
 	}
 out:
-	return orig_connect ? orig_connect(regs) : -ENOSYS;
+	return orig_connect ? orig_connect(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_bind(const struct pt_regs *regs)
+static asmlinkage long hooked_bind(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	unsigned int fd = PT_REGS_ARG0(regs);
+	unsigned int fd = a0;
 	struct sockaddr __user *addr =
-		(struct sockaddr __user *)PT_REGS_ARG1(regs);
+		(struct sockaddr __user *)a1;
 
 	if (sg_entry_find_pid_any(current->tgid) && addr)
 		sg_forensic_log(current->pid, "bind", "socket_bind", fd);
-	return orig_bind ? orig_bind(regs) : -ENOSYS;
+	return orig_bind ? orig_bind(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_listen(const struct pt_regs *regs)
+static asmlinkage long hooked_listen(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	unsigned int fd = PT_REGS_ARG0(regs);
+	unsigned int fd = a0;
 
 	if (sg_entry_find_pid_any(current->tgid))
 		sg_forensic_log(current->pid, "listen", "socket_listen", fd);
-	return orig_listen ? orig_listen(regs) : -ENOSYS;
+	return orig_listen ? orig_listen(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_accept(const struct pt_regs *regs)
+static asmlinkage long hooked_accept(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	unsigned int fd = PT_REGS_ARG0(regs);
+	unsigned int fd = a0;
 
 	if (sg_entry_find_pid_any(current->tgid))
 		sg_forensic_log(current->pid, "accept", "socket_accept", fd);
-	return orig_accept ? orig_accept(regs) : -ENOSYS;
+	return orig_accept ? orig_accept(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_accept4(const struct pt_regs *regs)
+static asmlinkage long hooked_accept4(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	unsigned int fd = PT_REGS_ARG0(regs);
+	unsigned int fd = a0;
 
 	if (sg_entry_find_pid_any(current->tgid))
 		sg_forensic_log(current->pid, "accept4", "socket_accept", fd);
-	return orig_accept4 ? orig_accept4(regs) : -ENOSYS;
+	return orig_accept4 ? orig_accept4(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_sendto(const struct pt_regs *regs)
+static asmlinkage long hooked_sendto(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
 	if (sg_entry_find_pid_any(current->tgid))
 		sg_forensic_log(current->pid, "sendto", "socket_send", 0);
-	return orig_sendto ? orig_sendto(regs) : -ENOSYS;
+	return orig_sendto ? orig_sendto(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_recvfrom(const struct pt_regs *regs)
+static asmlinkage long hooked_recvfrom(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
 	if (sg_entry_find_pid_any(current->tgid))
 		sg_forensic_log(current->pid, "recvfrom", "socket_recv", 0);
-	return orig_recvfrom ? orig_recvfrom(regs) : -ENOSYS;
+	return orig_recvfrom ? orig_recvfrom(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_sendmsg(const struct pt_regs *regs)
+static asmlinkage long hooked_sendmsg(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
 	if (sg_entry_find_pid_any(current->tgid))
 		sg_forensic_log(current->pid, "sendmsg", "socket_send", 0);
-	return orig_sendmsg ? orig_sendmsg(regs) : -ENOSYS;
+	return orig_sendmsg ? orig_sendmsg(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_recvmsg(const struct pt_regs *regs)
+static asmlinkage long hooked_recvmsg(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
 	if (sg_entry_find_pid_any(current->tgid))
 		sg_forensic_log(current->pid, "recvmsg", "socket_recv", 0);
-	return orig_recvmsg ? orig_recvmsg(regs) : -ENOSYS;
+	return orig_recvmsg ? orig_recvmsg(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
 /* ============================================================================

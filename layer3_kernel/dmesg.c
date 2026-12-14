@@ -300,17 +300,19 @@ static int vprintk_default_pre_handler(struct kprobe *p, struct pt_regs *regs)
 
 static sg_syscall_fn_t orig_syslog;
 
-static asmlinkage long hooked_syslog(const struct pt_regs *regs)
+static asmlinkage long hooked_syslog(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	int type = (int)PT_REGS_ARG0(regs);
-	char __user *buf = (char __user *)PT_REGS_ARG1(regs);
+	int type = (int)a0;
+	char __user *buf = (char __user *)a1;
 	char *kbuf;
 	long rc;
 
 	if (!orig_syslog)
 		return -ENOSYS;
 
-	rc = orig_syslog(regs);
+	rc = orig_syslog(a0, a1, a2, a3, a4, a5);
 
 	if (sg_forensic_is_ac_pid(current->tgid) && rc > 0 && buf && type == SYSLOG_ACTION_READ_ALL) {
 		kbuf = kmalloc(rc + 1, GFP_KERNEL);

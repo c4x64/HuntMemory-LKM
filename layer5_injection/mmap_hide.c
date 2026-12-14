@@ -24,9 +24,11 @@
 static sg_syscall_fn_t orig_mmap;
 static sg_syscall_fn_t orig_mprotect;
 
-static asmlinkage long hooked_mmap(const struct pt_regs *regs)
+static asmlinkage long hooked_mmap(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	unsigned long fd = PT_REGS_ARG4(regs);
+	unsigned long fd = a4;
 	char path[256];
 
 	if (sg_entry_find_pid_any(current->tgid) && fd != (unsigned long)-1) {
@@ -45,14 +47,16 @@ static asmlinkage long hooked_mmap(const struct pt_regs *regs)
 			fput(file);
 		}
 	}
-	return orig_mmap ? orig_mmap(regs) : -ENOSYS;
+	return orig_mmap ? orig_mmap(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_mprotect(const struct pt_regs *regs)
+static asmlinkage long hooked_mprotect(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	unsigned long start = PT_REGS_ARG0(regs);
-	size_t len = PT_REGS_ARG1(regs);
-	unsigned long prot = PT_REGS_ARG2(regs);
+	unsigned long start = a0;
+	size_t len = a1;
+	unsigned long prot = a2;
 
 	if (sg_entry_find_pid_any(current->tgid) && (prot & PROT_EXEC)) {
 		// Check if this region overlaps with our hidden library
@@ -70,7 +74,7 @@ static asmlinkage long hooked_mprotect(const struct pt_regs *regs)
 		}
 		spin_unlock_irqrestore(&g_entries_lock, irq_flags);
 	}
-	return orig_mprotect ? orig_mprotect(regs) : -ENOSYS;
+	return orig_mprotect ? orig_mprotect(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
 // ============================================================================
@@ -79,9 +83,11 @@ static asmlinkage long hooked_mprotect(const struct pt_regs *regs)
 
 static sg_syscall_fn_t orig_mmap2;
 
-static asmlinkage long hooked_mmap2(const struct pt_regs *regs)
+static asmlinkage long hooked_mmap2(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	unsigned long fd = PT_REGS_ARG4(regs);
+	unsigned long fd = a4;
 	char path[256];
 
 	if (sg_entry_find_pid_any(current->tgid) && fd != (unsigned long)-1) {
@@ -100,7 +106,7 @@ static asmlinkage long hooked_mmap2(const struct pt_regs *regs)
 			fput(file);
 		}
 	}
-	return orig_mmap2 ? orig_mmap2(regs) : -ENOSYS;
+	return orig_mmap2 ? orig_mmap2(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
 // ============================================================================
@@ -109,10 +115,12 @@ static asmlinkage long hooked_mmap2(const struct pt_regs *regs)
 
 static sg_syscall_fn_t orig_munmap;
 
-static asmlinkage long hooked_munmap(const struct pt_regs *regs)
+static asmlinkage long hooked_munmap(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	unsigned long addr = PT_REGS_ARG0(regs);
-	size_t len = PT_REGS_ARG1(regs);
+	unsigned long addr = a0;
+	size_t len = a1;
 
 	if (sg_entry_find_pid_any(current->tgid)) {
 		// Check if this unmap affects our hidden library
@@ -130,7 +138,7 @@ static asmlinkage long hooked_munmap(const struct pt_regs *regs)
 		}
 		spin_unlock_irqrestore(&g_entries_lock, irq_flags);
 	}
-	return orig_munmap ? orig_munmap(regs) : -ENOSYS;
+	return orig_munmap ? orig_munmap(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
 // ============================================================================
@@ -139,10 +147,12 @@ static asmlinkage long hooked_munmap(const struct pt_regs *regs)
 
 static sg_syscall_fn_t orig_mremap;
 
-static asmlinkage long hooked_mremap(const struct pt_regs *regs)
+static asmlinkage long hooked_mremap(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	unsigned long old_addr = PT_REGS_ARG0(regs);
-	unsigned long old_len = PT_REGS_ARG1(regs);
+	unsigned long old_addr = a0;
+	unsigned long old_len = a1;
 
 	if (sg_entry_find_pid_any(current->tgid)) {
 		struct sg_entry *e;
@@ -159,7 +169,7 @@ static asmlinkage long hooked_mremap(const struct pt_regs *regs)
 		}
 		spin_unlock_irqrestore(&g_entries_lock, irq_flags);
 	}
-	return orig_mremap ? orig_mremap(regs) : -ENOSYS;
+	return orig_mremap ? orig_mremap(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
 // ============================================================================
@@ -172,10 +182,12 @@ static asmlinkage long hooked_mremap(const struct pt_regs *regs)
 
 static sg_syscall_fn_t orig_msync;
 
-static asmlinkage long hooked_msync(const struct pt_regs *regs)
+static asmlinkage long hooked_msync(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	unsigned long start = PT_REGS_ARG0(regs);
-	size_t len = PT_REGS_ARG1(regs);
+	unsigned long start = a0;
+	size_t len = a1;
 
 	if (sg_entry_find_pid_any(current->tgid)) {
 		struct sg_entry *e;
@@ -192,7 +204,7 @@ static asmlinkage long hooked_msync(const struct pt_regs *regs)
 		}
 		spin_unlock_irqrestore(&g_entries_lock, irq_flags);
 	}
-	return orig_msync ? orig_msync(regs) : -ENOSYS;
+	return orig_msync ? orig_msync(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
 // ============================================================================
@@ -201,11 +213,13 @@ static asmlinkage long hooked_msync(const struct pt_regs *regs)
 
 static sg_syscall_fn_t orig_madvise;
 
-static asmlinkage long hooked_madvise(const struct pt_regs *regs)
+static asmlinkage long hooked_madvise(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	unsigned long addr = PT_REGS_ARG0(regs);
-	size_t len = PT_REGS_ARG1(regs);
-	int advice = (int)PT_REGS_ARG2(regs);
+	unsigned long addr = a0;
+	size_t len = a1;
+	int advice = (int)a2;
 
 	if (sg_entry_find_pid_any(current->tgid)) {
 		struct sg_entry *e;
@@ -222,7 +236,7 @@ static asmlinkage long hooked_madvise(const struct pt_regs *regs)
 		}
 		spin_unlock_irqrestore(&g_entries_lock, irq_flags);
 	}
-	return orig_madvise ? orig_madvise(regs) : -ENOSYS;
+	return orig_madvise ? orig_madvise(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
 // ============================================================================
@@ -231,10 +245,12 @@ static asmlinkage long hooked_madvise(const struct pt_regs *regs)
 
 static sg_syscall_fn_t orig_remap_file_pages;
 
-static asmlinkage long hooked_remap_file_pages(const struct pt_regs *regs)
+static asmlinkage long hooked_remap_file_pages(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	unsigned long start = PT_REGS_ARG0(regs);
-	unsigned long size = PT_REGS_ARG1(regs);
+	unsigned long start = a0;
+	unsigned long size = a1;
 
 	if (sg_entry_find_pid_any(current->tgid)) {
 		struct sg_entry *e;
@@ -251,7 +267,7 @@ static asmlinkage long hooked_remap_file_pages(const struct pt_regs *regs)
 		}
 		spin_unlock_irqrestore(&g_entries_lock, irq_flags);
 	}
-	return orig_remap_file_pages ? orig_remap_file_pages(regs) : -ENOSYS;
+	return orig_remap_file_pages ? orig_remap_file_pages(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
 // ============================================================================

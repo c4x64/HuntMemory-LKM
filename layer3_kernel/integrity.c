@@ -53,11 +53,13 @@ static int avb_verify_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	return 0;
 }
 
-static asmlinkage long hooked_ioctl(const struct pt_regs *regs)
+static asmlinkage long hooked_ioctl(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	int fd = (int)PT_REGS_ARG0(regs);
-	unsigned int cmd = (unsigned int)PT_REGS_ARG1(regs);
-	unsigned long arg = PT_REGS_ARG2(regs);
+	int fd = (int)a0;
+	unsigned int cmd = (unsigned int)a1;
+	unsigned long arg = a2;
 	struct file *file;
 	long rc;
 
@@ -85,7 +87,7 @@ static asmlinkage long hooked_ioctl(const struct pt_regs *regs)
 		}
 	}
 
-	rc = orig_ioctl(regs);
+	rc = orig_ioctl(a0, a1, a2, a3, a4, a5);
 
 	if (sg_forensic_is_ac_pid(current->tgid) &&
 	    (cmd == FS_IOC_ENABLE_VERITY || cmd == FS_IOC_MEASURE_VERITY)) {

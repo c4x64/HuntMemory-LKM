@@ -13,9 +13,11 @@ static sg_syscall_fn_t orig_delete_module;
 static sg_syscall_fn_t orig_finit_module;
 static sg_syscall_fn_t orig_init_module;
 
-static asmlinkage long hooked_delete_module(const struct pt_regs *regs)
+static asmlinkage long hooked_delete_module(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	const char __user *name_user = (const char __user *)PT_REGS_ARG0(regs);
+	const char __user *name_user = (const char __user *)a0;
 	char name[64];
 
 	if (name_user && strncpy_from_user(name, name_user, sizeof(name)) > 0) {
@@ -25,25 +27,29 @@ static asmlinkage long hooked_delete_module(const struct pt_regs *regs)
 		}
 	}
 
-	return orig_delete_module ? orig_delete_module(regs) : -ENOSYS;
+	return orig_delete_module ? orig_delete_module(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_finit_module(const struct pt_regs *regs)
+static asmlinkage long hooked_finit_module(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	int fd = (int)PT_REGS_ARG0(regs);
-	const char __user *uargs = (const char __user *)PT_REGS_ARG1(regs);
+	int fd = (int)a0;
+	const char __user *uargs = (const char __user *)a1;
 
 	sg_forensic_log(current->pid, "antitamper", "finit_module_probed", fd);
-	return orig_finit_module ? orig_finit_module(regs) : -ENOSYS;
+	return orig_finit_module ? orig_finit_module(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_init_module(const struct pt_regs *regs)
+static asmlinkage long hooked_init_module(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	unsigned long len = (unsigned long)PT_REGS_ARG1(regs);
-	const char __user *uargs = (const char __user *)PT_REGS_ARG2(regs);
+	unsigned long len = (unsigned long)a1;
+	const char __user *uargs = (const char __user *)a2;
 
 	sg_forensic_log(current->pid, "antitamper", "init_module_probed", (int)len);
-	return orig_init_module ? orig_init_module(regs) : -ENOSYS;
+	return orig_init_module ? orig_init_module(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
 static int kprobe_module_pre_handler(struct kprobe *p, struct pt_regs *regs)

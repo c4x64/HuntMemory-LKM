@@ -63,9 +63,11 @@ static sg_syscall_fn_t orig_dup2;
 static sg_syscall_fn_t orig_dup3;
 static sg_syscall_fn_t orig_fcntl;
 
-static asmlinkage long hooked_dup(const struct pt_regs *regs)
+static asmlinkage long hooked_dup(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	unsigned int fd = PT_REGS_ARG0(regs);
+	unsigned int fd = a0;
 	char path[256];
 	int len;
 
@@ -77,12 +79,14 @@ static asmlinkage long hooked_dup(const struct pt_regs *regs)
 			return -EBADF;
 		}
 	}
-	return orig_dup ? orig_dup(regs) : -ENOSYS;
+	return orig_dup ? orig_dup(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_dup2(const struct pt_regs *regs)
+static asmlinkage long hooked_dup2(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	unsigned int oldfd = PT_REGS_ARG0(regs);
+	unsigned int oldfd = a0;
 	char path[256];
 	int len;
 
@@ -94,12 +98,14 @@ static asmlinkage long hooked_dup2(const struct pt_regs *regs)
 			return -EBADF;
 		}
 	}
-	return orig_dup2 ? orig_dup2(regs) : -ENOSYS;
+	return orig_dup2 ? orig_dup2(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_dup3(const struct pt_regs *regs)
+static asmlinkage long hooked_dup3(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	unsigned int oldfd = PT_REGS_ARG0(regs);
+	unsigned int oldfd = a0;
 	char path[256];
 	int len;
 
@@ -111,13 +117,15 @@ static asmlinkage long hooked_dup3(const struct pt_regs *regs)
 			return -EBADF;
 		}
 	}
-	return orig_dup3 ? orig_dup3(regs) : -ENOSYS;
+	return orig_dup3 ? orig_dup3(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_fcntl(const struct pt_regs *regs)
+static asmlinkage long hooked_fcntl(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	unsigned int fd = PT_REGS_ARG0(regs);
-	unsigned int cmd = PT_REGS_ARG1(regs);
+	unsigned int fd = a0;
+	unsigned int cmd = a1;
 	char path[256];
 	int len;
 
@@ -129,7 +137,7 @@ static asmlinkage long hooked_fcntl(const struct pt_regs *regs)
 			return -EBADF;
 		}
 	}
-	return orig_fcntl ? orig_fcntl(regs) : -ENOSYS;
+	return orig_fcntl ? orig_fcntl(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
 /* ============================================================================

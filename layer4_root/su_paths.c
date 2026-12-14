@@ -50,10 +50,12 @@ static bool is_su_path(const char *path)
 	return false;
 }
 
-static asmlinkage long hooked_faccessat(const struct pt_regs *regs)
+static asmlinkage long hooked_faccessat(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
 	char kpath[SG_PATH_MAX];
-	const char __user *upath = (const char __user *)PT_REGS_ARG1(regs);
+	const char __user *upath = (const char __user *)a1;
 
 	if (upath && strncpy_from_user(kpath, upath, sizeof(kpath)) > 0) {
 		kpath[sizeof(kpath) - 1] = '\0';
@@ -62,7 +64,7 @@ static asmlinkage long hooked_faccessat(const struct pt_regs *regs)
 			return -ENOENT;
 		}
 	}
-	return orig_faccessat ? orig_faccessat(regs) : -ENOSYS;
+	return orig_faccessat ? orig_faccessat(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
 int l4_root_init(void)

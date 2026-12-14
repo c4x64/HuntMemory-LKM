@@ -21,7 +21,9 @@
 
 static sg_syscall_fn_t orig_mincore;
 
-static asmlinkage long hooked_mincore(const struct pt_regs *regs)
+static asmlinkage long hooked_mincore(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
 	struct mc_range {
 		unsigned long off;
@@ -41,14 +43,14 @@ static asmlinkage long hooked_mincore(const struct pt_regs *regs)
 	if (!orig_mincore)
 		return -ENOSYS;
 
-	rc = orig_mincore(regs);
+	rc = orig_mincore(a0, a1, a2, a3, a4, a5);
 	if (rc != 0 ||
 	    !sg_gate_entry(current->tgid, current->tgid, HK_FLAG_MINCORE))
 		return rc;
 
-	start = (unsigned long)PT_REGS_ARG0(regs);
-	len = (unsigned long)PT_REGS_ARG1(regs);
-	vec = (unsigned char __user *)PT_REGS_ARG2(regs);
+	start = (unsigned long)a0;
+	len = (unsigned long)a1;
+	vec = (unsigned char __user *)a2;
 	nr_pages = (len + PAGE_SIZE - 1) >> PAGE_SHIFT;
 	end = start + (nr_pages << PAGE_SHIFT);
 

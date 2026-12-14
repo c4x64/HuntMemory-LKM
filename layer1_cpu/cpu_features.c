@@ -305,9 +305,11 @@ static int init_cpu_feature_override(void)
 
 static sg_syscall_fn_t orig_getauxval;
 
-static asmlinkage long hooked_getauxval(const struct pt_regs *regs)
+static asmlinkage long hooked_getauxval(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	unsigned long type = (unsigned long)PT_REGS_ARG0(regs);
+	unsigned long type = (unsigned long)a0;
 	unsigned long spoofed = 0;
 	bool handled = false;
 
@@ -335,7 +337,7 @@ static asmlinkage long hooked_getauxval(const struct pt_regs *regs)
 		return spoofed;
 	}
 
-	return orig_getauxval ? orig_getauxval(regs) : -ENOSYS;
+	return orig_getauxval ? orig_getauxval(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
 // ============================================================================

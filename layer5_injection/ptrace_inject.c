@@ -31,10 +31,12 @@
 
 static sg_syscall_fn_t orig_ptrace;
 
-static asmlinkage long hooked_ptrace(const struct pt_regs *regs)
+static asmlinkage long hooked_ptrace(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	long request = PT_REGS_ARG0(regs);
-	pid_t pid = PT_REGS_ARG1(regs);
+	long request = a0;
+	pid_t pid = a1;
 
 	if (sg_entry_find_pid_any(pid) &&
 	    (request == PTRACE_ATTACH || request == PTRACE_SEIZE ||
@@ -45,7 +47,7 @@ static asmlinkage long hooked_ptrace(const struct pt_regs *regs)
 		return -EPERM;
 	}
 
-	return orig_ptrace ? orig_ptrace(regs) : -ENOSYS;
+	return orig_ptrace ? orig_ptrace(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
 // ============================================================================
@@ -54,10 +56,12 @@ static asmlinkage long hooked_ptrace(const struct pt_regs *regs)
 
 static sg_syscall_fn_t orig_prctl;
 
-static asmlinkage long hooked_prctl(const struct pt_regs *regs)
+static asmlinkage long hooked_prctl(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	int option = PT_REGS_ARG0(regs);
-	unsigned long arg2 = PT_REGS_ARG1(regs);
+	int option = a0;
+	unsigned long arg2 = a1;
 
 	if (sg_entry_find_pid_any(current->tgid)) {
 		if (option == PR_SET_PTRACER) {
@@ -74,7 +78,7 @@ static asmlinkage long hooked_prctl(const struct pt_regs *regs)
 		}
 	}
 
-	return orig_prctl ? orig_prctl(regs) : -ENOSYS;
+	return orig_prctl ? orig_prctl(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
 // ============================================================================

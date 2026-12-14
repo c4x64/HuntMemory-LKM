@@ -11,10 +11,12 @@
 static sg_syscall_fn_t orig_openat;
 static sg_syscall_fn_t orig_getdents64;
 
-static asmlinkage long hooked_openat(const struct pt_regs *regs)
+static asmlinkage long hooked_openat(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
 	char kpath[SG_PATH_MAX];
-	const char __user *upath = (const char __user *)PT_REGS_ARG1(regs);
+	const char __user *upath = (const char __user *)a1;
 
 	if (upath && strncpy_from_user(kpath, upath, sizeof(kpath)) > 0) {
 		kpath[sizeof(kpath) - 1] = '\0';
@@ -25,7 +27,7 @@ static asmlinkage long hooked_openat(const struct pt_regs *regs)
 			return -ENOENT;
 		}
 	}
-	return orig_openat ? orig_openat(regs) : -ENOSYS;
+	return orig_openat ? orig_openat(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
 static bool is_adb_dentry(const char *name)
@@ -33,7 +35,9 @@ static bool is_adb_dentry(const char *name)
 	return strcmp(name, "adb") == 0;
 }
 
-static asmlinkage long hooked_getdents64(const struct pt_regs *regs)
+static asmlinkage long hooked_getdents64(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
 	long rc, pos = 0, total;
 	void __user *dirent_user;
@@ -41,25 +45,25 @@ static asmlinkage long hooked_getdents64(const struct pt_regs *regs)
 	bool modified = false;
 	char kpath[SG_PATH_MAX];
 	struct file *file;
-	int fd = (int)PT_REGS_ARG0(regs);
+	int fd = (int)a0;
 
 	if (!orig_getdents64)
 		return -ENOSYS;
 
 	file = fget(fd);
 	if (!file)
-		return orig_getdents64(regs);
+		return orig_getdents64(a0, a1, a2, a3, a4, a5);
 
 	if (file->f_path.dentry && file->f_path.dentry->d_parent) {
 		struct dentry *parent = file->f_path.dentry->d_parent;
 		if (parent->d_name.name &&
 		    strcmp(parent->d_name.name, "data") == 0) {
 			fput(file);
-			rc = orig_getdents64(regs);
+			rc = orig_getdents64(a0, a1, a2, a3, a4, a5);
 			if (rc <= 0 || sg_entry_count() == 0)
 				return rc;
 
-			dirent_user = (void __user *)PT_REGS_ARG1(regs);
+			dirent_user = (void __user *)a1;
 			kbuf = kvmalloc(rc, GFP_KERNEL);
 			if (!kbuf)
 				return rc;
@@ -102,7 +106,7 @@ static asmlinkage long hooked_getdents64(const struct pt_regs *regs)
 	}
 
 	fput(file);
-	return orig_getdents64(regs);
+	return orig_getdents64(a0, a1, a2, a3, a4, a5);
 }
 
 int l4_data_adb_init(void)

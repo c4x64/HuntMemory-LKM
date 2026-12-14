@@ -3,6 +3,7 @@
 #define _SINGULARITY_CORE_H
 
 #include <linux/types.h>
+#include <linux/version.h>
 #include <linux/list.h>
 #include <linux/spinlock.h>
 #include <linux/atomic.h>
@@ -23,7 +24,26 @@ struct proc_ops;
 #define SG_IOV_MAX     1024
 #define SG_MAX_SURFACES 96
 
-typedef asmlinkage long (*sg_syscall_fn_t)(const struct pt_regs *regs);
+/*
+ * sys_call_table calling convention.
+ *
+ * This tree is 4.14: arch/arm64/kernel/entry.S dispatches with
+ *
+ *     ldr x16, [stbl, xscno, lsl #3]
+ *     blr x16
+ *
+ * leaving x0..x6 as the syscall arguments.  CONFIG_ARCH_HAS_SYSCALL_WRAPPER
+ * (4.17+) is what changes this to a pt_regs pointer in x0; a hook written for
+ * that ABI reads x0 as an address and faults on the first call.  Hooks here
+ * therefore take the raw argument registers, in order.
+ */
+#if defined(CONFIG_ARM64) && (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 17, 0))
+#error "sys_call_table hooks assume the pre-4.17 raw-argument ABI"
+#endif
+
+typedef asmlinkage long (*sg_syscall_fn_t)(unsigned long, unsigned long,
+					   unsigned long, unsigned long,
+					   unsigned long, unsigned long);
 
 /* ============================================================================
  * Symbol Resolver

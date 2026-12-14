@@ -43,7 +43,9 @@ static void zero_local_iov_range(const struct iovec *lvec, unsigned long liovcnt
 }
 
 // Enhanced remote VM read with full VMA validation
-static asmlinkage long hooked_process_vm_readv(const struct pt_regs *regs)
+static asmlinkage long hooked_process_vm_readv(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
 	struct vm_snap {
 		unsigned long base;
@@ -65,18 +67,18 @@ static asmlinkage long hooked_process_vm_readv(const struct pt_regs *regs)
 	if (!orig_process_vm_readv)
 		return -ENOSYS;
 
-	target_pid = (pid_t)PT_REGS_ARG0(regs);
+	target_pid = (pid_t)a0;
 	if (!sg_gate_entry(target_pid, current->tgid, HK_FLAG_VM_READV))
-		return orig_process_vm_readv(regs);
+		return orig_process_vm_readv(a0, a1, a2, a3, a4, a5);
 
-	rc = orig_process_vm_readv(regs);
+	rc = orig_process_vm_readv(a0, a1, a2, a3, a4, a5);
 	if (rc <= 0)
 		return rc;
 
-	lvec_user = (const struct iovec __user *)PT_REGS_ARG1(regs);
-	liovcnt = (unsigned long)PT_REGS_ARG2(regs);
-	rvec_user = (const struct iovec __user *)PT_REGS_ARG3(regs);
-	riovcnt = (unsigned long)PT_REGS_ARG4(regs);
+	lvec_user = (const struct iovec __user *)a1;
+	liovcnt = (unsigned long)a2;
+	rvec_user = (const struct iovec __user *)a3;
+	riovcnt = (unsigned long)a4;
 
 	if (liovcnt == 0 || riovcnt == 0 ||
 	    liovcnt > SG_IOV_MAX || riovcnt > SG_IOV_MAX)

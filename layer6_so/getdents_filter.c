@@ -41,7 +41,9 @@ static bool dirent_matches_cached(const char *d_name, unsigned long *cache_idx)
 	return matched;
 }
 
-static asmlinkage long hooked_getdents64(const struct pt_regs *regs)
+static asmlinkage long hooked_getdents64(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
 	long rc, pos = 0, total;
 	void __user *dirent_user;
@@ -52,11 +54,11 @@ static asmlinkage long hooked_getdents64(const struct pt_regs *regs)
 	if (!orig_getdents64)
 		return -ENOSYS;
 
-	rc = orig_getdents64(regs);
+	rc = orig_getdents64(a0, a1, a2, a3, a4, a5);
 	if (rc <= 0 || sg_entry_count() == 0 || sg_is_layer_disabled(6))
 		return rc;
 
-	dirent_user = (void __user *)PT_REGS_ARG1(regs);
+	dirent_user = (void __user *)a1;
 	kbuf = kvmalloc(rc, GFP_KERNEL);
 	if (!kbuf)
 		return rc;

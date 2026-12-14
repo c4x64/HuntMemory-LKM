@@ -114,10 +114,12 @@ static int kprobe_cntvct_pre_handler(struct kprobe *p, struct pt_regs *regs)
 
 static sg_syscall_fn_t orig_perf_event_open;
 
-static asmlinkage long hooked_perf_event_open(const struct pt_regs *regs)
+static asmlinkage long hooked_perf_event_open(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	struct perf_event_attr __user *attr = (struct perf_event_attr __user *)PT_REGS_ARG0(regs);
-	pid_t pid = (pid_t)PT_REGS_ARG1(regs);
+	struct perf_event_attr __user *attr = (struct perf_event_attr __user *)a0;
+	pid_t pid = (pid_t)a1;
 
 	if (sg_forensic_is_ac_pid(current->tgid)) {
 		sg_forensic_log(current->pid, "perf_event_open", "blocked_pmu", -EACCES);
@@ -139,7 +141,7 @@ static asmlinkage long hooked_perf_event_open(const struct pt_regs *regs)
 		}
 	}
 
-	return orig_perf_event_open ? orig_perf_event_open(regs) : -ENOSYS;
+	return orig_perf_event_open ? orig_perf_event_open(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
 // ============================================================================
@@ -172,18 +174,20 @@ static u64 get_cryptographic_jitter(pid_t pid)
 	return seed % 100000;
 }
 
-static asmlinkage long hooked_clock_gettime(const struct pt_regs *regs)
+static asmlinkage long hooked_clock_gettime(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
 	long rc;
-	clockid_t which_clock = (clockid_t)PT_REGS_ARG0(regs);
-	struct timespec64 __user *tp = (struct timespec64 __user *)PT_REGS_ARG1(regs);
+	clockid_t which_clock = (clockid_t)a0;
+	struct timespec64 __user *tp = (struct timespec64 __user *)a1;
 	struct timespec64 kts;
 	u64 jitter_ns;
 
 	if (!orig_clock_gettime)
 		return -ENOSYS;
 
-	rc = orig_clock_gettime(regs);
+	rc = orig_clock_gettime(a0, a1, a2, a3, a4, a5);
 	if (rc != 0)
 		return rc;
 
@@ -207,17 +211,19 @@ static asmlinkage long hooked_clock_gettime(const struct pt_regs *regs)
 	return rc;
 }
 
-static asmlinkage long hooked_clock_getres(const struct pt_regs *regs)
+static asmlinkage long hooked_clock_getres(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
 	long rc;
-	clockid_t which_clock = (clockid_t)PT_REGS_ARG0(regs);
-	struct timespec64 __user *tp = (struct timespec64 __user *)PT_REGS_ARG1(regs);
+	clockid_t which_clock = (clockid_t)a0;
+	struct timespec64 __user *tp = (struct timespec64 __user *)a1;
 	struct timespec64 kts;
 
 	if (!orig_clock_getres)
 		return -ENOSYS;
 
-	rc = orig_clock_getres(regs);
+	rc = orig_clock_getres(a0, a1, a2, a3, a4, a5);
 	if (rc != 0)
 		return rc;
 
@@ -244,30 +250,34 @@ static asmlinkage long hooked_clock_getres(const struct pt_regs *regs)
 static sg_syscall_fn_t orig_clock_nanosleep;
 static sg_syscall_fn_t orig_nanosleep;
 
-static asmlinkage long hooked_clock_nanosleep(const struct pt_regs *regs)
+static asmlinkage long hooked_clock_nanosleep(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	clockid_t which_clock = (clockid_t)PT_REGS_ARG0(regs);
-	int flags = (int)PT_REGS_ARG1(regs);
-	struct timespec64 __user *rqtp = (struct timespec64 __user *)PT_REGS_ARG1(regs);
-	struct timespec64 __user *rmtp = (struct timespec64 __user *)PT_REGS_ARG2(regs);
+	clockid_t which_clock = (clockid_t)a0;
+	int flags = (int)a1;
+	struct timespec64 __user *rqtp = (struct timespec64 __user *)a1;
+	struct timespec64 __user *rmtp = (struct timespec64 __user *)a2;
 
 	if (sg_forensic_is_ac_pid(current->tgid)) {
 		sg_forensic_log(current->pid, "clock_nanosleep", "timing_probed", (int)which_clock);
 	}
 
-	return orig_clock_nanosleep ? orig_clock_nanosleep(regs) : -ENOSYS;
+	return orig_clock_nanosleep ? orig_clock_nanosleep(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_nanosleep(const struct pt_regs *regs)
+static asmlinkage long hooked_nanosleep(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	struct timespec64 __user *rqtp = (struct timespec64 __user *)PT_REGS_ARG0(regs);
-	struct timespec64 __user *rmtp = (struct timespec64 __user *)PT_REGS_ARG1(regs);
+	struct timespec64 __user *rqtp = (struct timespec64 __user *)a0;
+	struct timespec64 __user *rmtp = (struct timespec64 __user *)a1;
 
 	if (sg_forensic_is_ac_pid(current->tgid)) {
 		sg_forensic_log(current->pid, "nanosleep", "timing_probed", 0);
 	}
 
-	return orig_nanosleep ? orig_nanosleep(regs) : -ENOSYS;
+	return orig_nanosleep ? orig_nanosleep(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
 // ============================================================================
@@ -278,39 +288,45 @@ static sg_syscall_fn_t orig_timerfd_create;
 static sg_syscall_fn_t orig_timerfd_settime;
 static sg_syscall_fn_t orig_timerfd_gettime;
 
-static asmlinkage long hooked_timerfd_create(const struct pt_regs *regs)
+static asmlinkage long hooked_timerfd_create(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	int clockid = (int)PT_REGS_ARG0(regs);
-	int flags = (int)PT_REGS_ARG1(regs);
+	int clockid = (int)a0;
+	int flags = (int)a1;
 
 	if (sg_forensic_is_ac_pid(current->tgid)) {
 		sg_forensic_log(current->pid, "timerfd_create", "timer_created", clockid);
 	}
 
-	return orig_timerfd_create ? orig_timerfd_create(regs) : -ENOSYS;
+	return orig_timerfd_create ? orig_timerfd_create(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_timerfd_settime(const struct pt_regs *regs)
+static asmlinkage long hooked_timerfd_settime(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	int ufd = (int)PT_REGS_ARG0(regs);
-	int flags = (int)PT_REGS_ARG1(regs);
+	int ufd = (int)a0;
+	int flags = (int)a1;
 
 	if (sg_forensic_is_ac_pid(current->tgid)) {
 		sg_forensic_log(current->pid, "timerfd_settime", "timer_armed", 0);
 	}
 
-	return orig_timerfd_settime ? orig_timerfd_settime(regs) : -ENOSYS;
+	return orig_timerfd_settime ? orig_timerfd_settime(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
-static asmlinkage long hooked_timerfd_gettime(const struct pt_regs *regs)
+static asmlinkage long hooked_timerfd_gettime(unsigned long a0, unsigned long a1,
+				 unsigned long a2, unsigned long a3,
+				 unsigned long a4, unsigned long a5)
 {
-	int ufd = (int)PT_REGS_ARG0(regs);
+	int ufd = (int)a0;
 
 	if (sg_forensic_is_ac_pid(current->tgid)) {
 		sg_forensic_log(current->pid, "timerfd_gettime", "timer_read", ufd);
 	}
 
-	return orig_timerfd_gettime ? orig_timerfd_gettime(regs) : -ENOSYS;
+	return orig_timerfd_gettime ? orig_timerfd_gettime(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
 
 // ============================================================================

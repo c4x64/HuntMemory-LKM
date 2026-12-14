@@ -4,6 +4,7 @@
 #include <linux/errno.h>
 #include <linux/mutex.h>
 #include <linux/seq_file.h>
+#include <asm/unistd.h>
 #include "singularity_core.h"
 
 /*
@@ -92,9 +93,18 @@ int sg_install_hook(const char *name, enum sg_hook_strategy strategy,
 		return -EINVAL;
 	if (strategy == SG_HOOK_FNPTR && !target)
 		return -EINVAL;
-	if (strategy == SG_HOOK_SYSCALL &&
-	    (!g_syms.sys_call_table || (long)target < 0))
-		return -EINVAL;
+	if (strategy == SG_HOOK_SYSCALL) {
+		long nr = (long)target;
+
+		/*
+		 * The table has __NR_syscalls slots.  A stale or wrong index
+		 * patch_slot()s whatever follows the table, so reject it here.
+		 */
+		if (!g_syms.sys_call_table || nr < 0 || nr >= __NR_syscalls)
+			return -EINVAL;
+		if (!READ_ONCE(g_syms.sys_call_table[nr]))
+			return -EINVAL;
+	}
 	if ((strategy == SG_HOOK_KPROBE || strategy == SG_HOOK_FTRACE) &&
 	    !target)
 		return -EINVAL;
