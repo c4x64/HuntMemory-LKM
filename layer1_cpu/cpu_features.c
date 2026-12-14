@@ -12,7 +12,6 @@
 #include <linux/auxvec.h>
 #include <linux/elf.h>
 #include <linux/elfcore.h>
-#include <linux/kprobes.h>
 #include <linux/cpu.h>
 #include <linux/smp.h>
 #include <uapi/asm/unistd.h>
@@ -40,7 +39,12 @@ struct cpu_feature_profile {
 	// Per-CPU feature override
 	bool per_cpu_override[NR_CPUS];
 } g_cpu_feature_profile = {
-	// Snapdragon 8 Gen 1 (SM8450) - Cortex-X2 + Cortex-A710 + Cortex-A510
+	/*
+	 * Desired mask, not the advertised one.  init_cpu_feature_pointers()
+	 * intersects it with the mask the kernel derived from the real core,
+	 * so this table can name any SoC without ever promising a feature the
+	 * hardware lacks.  Bits the core does not have are dropped and logged.
+	 */
 	.hwcap = HWCAP_FP | HWCAP_ASIMD | HWCAP_EVTSTRM | HWCAP_AES | HWCAP_PMULL | 
 		 HWCAP_SHA1 | HWCAP_SHA2 | HWCAP_CRC32 | HWCAP_ATOMICS | HWCAP_FPHP | 
 		 HWCAP_ASIMDHP | HWCAP_CPUID | HWCAP_ASIMDRDM | HWCAP_JSCVT | 
@@ -58,6 +62,9 @@ struct cpu_feature_profile {
 	.cpu_name = "ARMv8 Processor rev 1 (v8l)",
 	.kernel_hwcaps = {0, 0},
 };
+
+// Feature list rendered from the advertised mask; see build_features_line().
+static char g_features_line[256];
 
 // ============================================================================
 // /proc/cpuinfo Spoofing (Feature Flags in output)
@@ -86,17 +93,24 @@ static int hooked_cpuinfo_show(struct seq_file *m, void *v)
 				while (*features_start == ' ') features_start++;
 				char *features_end = strchr(features_start, '\n');
 				if (features_end) {
-					// Replace with stock features
-					const char *stock_features = "fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm jscvt fcma lrcpc dcpop sha3 sm3 sm4 asimddp sha512 sve sve2 sveaes svepmull svebitperm svesha3 svesm4 flagm ssbs paca pacg";
+					/*
+					 * The line is generated from the same mask
+					 * the kernel hands out as AT_HWCAP, so
+					 * cpuinfo and getauxval agree.  A literal
+					 * here would advertise features the core
+					 * cannot execute.
+					 */
+					const char *stock_features = g_features_line;
 					size_t stock_len = strlen(stock_features);
 					size_t suffix_len = features_end - features_start;
-					
-					if (stock_len != suffix_len) {
-						size_t shift = stock_len - suffix_len;
-						if (m->count + shift <= m->size) {
-							memmove(features_end + shift, features_end, m->count - (features_end - m->buf) - suffix_len);
-							m->count += shift;
-						}
+					ssize_t shift = (ssize_t)stock_len - (ssize_t)suffix_len;
+
+					if (shift != 0 &&
+					    (ssize_t)m->count + shift <= (ssize_t)m->size) {
+						size_t tail = m->count - (features_end - m->buf);
+
+						memmove(features_end + shift, features_end, tail);
+						m->count += shift;
 					}
 					memcpy(features_start, stock_features, stock_len);
 					sg_forensic_log(current->pid, "cpuinfo", "features_spoofed", 0);
@@ -146,7 +160,7 @@ static int hooked_cpuinfo_show(struct seq_file *m, void *v)
 }
 
 // ============================================================================
-// Kernel CPU Feature Array Hooking
+// Kernel CPU Feature Array
 // ============================================================================
 
 static unsigned long *g_elf_hwcap_ptr;
@@ -154,44 +168,110 @@ static unsigned long *g_elf_hwcap2_ptr;
 static unsigned long orig_elf_hwcap;
 static unsigned long orig_elf_hwcap2;
 
-static int cpu_hwcaps_pre_handler(struct kprobe *p, struct pt_regs *regs)
+static const struct sg_hwcap_name {
+	unsigned long bit;
+	const char *name;
+} sg_hwcap_names[] = {
+	{ HWCAP_FP, "fp" },
+	{ HWCAP_ASIMD, "asimd" },
+	{ HWCAP_EVTSTRM, "evtstrm" },
+	{ HWCAP_AES, "aes" },
+	{ HWCAP_PMULL, "pmull" },
+	{ HWCAP_SHA1, "sha1" },
+	{ HWCAP_SHA2, "sha2" },
+	{ HWCAP_CRC32, "crc32" },
+	{ HWCAP_ATOMICS, "atomics" },
+	{ HWCAP_FPHP, "fphp" },
+	{ HWCAP_ASIMDHP, "asimdhp" },
+	{ HWCAP_CPUID, "cpuid" },
+	{ HWCAP_ASIMDRDM, "asimdrdm" },
+	{ HWCAP_JSCVT, "jscvt" },
+	{ HWCAP_FCMA, "fcma" },
+	{ HWCAP_LRCPC, "lrcpc" },
+	{ HWCAP_DCPOP, "dcpop" },
+	{ HWCAP_SHA3, "sha3" },
+	{ HWCAP_SM3, "sm3" },
+	{ HWCAP_SM4, "sm4" },
+	{ HWCAP_ASIMDDP, "asimddp" },
+	{ HWCAP_SHA512, "sha512" },
+	{ HWCAP_SVE, "sve" },
+	{ HWCAP_FLAGM, "flagm" },
+	{ HWCAP_SSBS, "ssbs" },
+	{ HWCAP_PACA, "paca" },
+	{ HWCAP_PACG, "pacg" },
+};
+
+static void build_features_line(void)
 {
-	if (sg_forensic_is_ac_pid(current->tgid)) {
-		sg_forensic_log(current->pid, "cpu_hwcaps", "accessed", 0);
+	size_t pos = 0;
+	size_t i;
+
+	g_features_line[0] = '\0';
+	for (i = 0; i < ARRAY_SIZE(sg_hwcap_names); i++) {
+		if (!(g_cpu_feature_profile.hwcap & sg_hwcap_names[i].bit))
+			continue;
+		pos += scnprintf(g_features_line + pos,
+				 sizeof(g_features_line) - pos, "%s%s",
+				 pos ? " " : "", sg_hwcap_names[i].name);
 	}
-	return 0;
 }
 
+/*
+ * The kernel builds AT_HWCAP for every new process out of these two
+ * variables, and bionic resolves memcpy/strlen/... through ifuncs keyed on
+ * AT_HWCAP.  Advertising a bit the core does not implement therefore makes
+ * unrelated processes execute undecodable instructions and die with SIGILL -
+ * a Cortex-X2 mask on a Cortex-A55/A75 device did exactly that.
+ *
+ * So the advertised mask is desired & real: this layer can hide a feature but
+ * can never invent one.  Dropped bits are logged once, which turns a bad
+ * profile into one dmesg line instead of a device that cannot fork.
+ */
 static int init_cpu_feature_pointers(void)
 {
-	// Find kernel's elf_hwcap and elf_hwcap2
+	unsigned long desired = g_cpu_feature_profile.hwcap;
+	unsigned long desired2 = g_cpu_feature_profile.hwcap2;
+	unsigned long dropped;
+
 	g_elf_hwcap_ptr = (unsigned long *)sg_ksym("elf_hwcap");
-	if (!g_elf_hwcap_ptr)
-		g_elf_hwcap_ptr = (unsigned long *)sg_ksym("hwcap");
-	
 	g_elf_hwcap2_ptr = (unsigned long *)sg_ksym("elf_hwcap2");
-	if (!g_elf_hwcap2_ptr)
-		g_elf_hwcap2_ptr = (unsigned long *)sg_ksym("hwcap2");
 
-	if (g_elf_hwcap_ptr) {
-		orig_elf_hwcap = *g_elf_hwcap_ptr;
-		*g_elf_hwcap_ptr = g_cpu_feature_profile.hwcap;
-	}
-	
+	if (!g_elf_hwcap_ptr)
+		return -ENOENT;
+
+	orig_elf_hwcap = READ_ONCE(*g_elf_hwcap_ptr);
+	g_cpu_feature_profile.hwcap = desired & orig_elf_hwcap;
+	dropped = desired & ~orig_elf_hwcap;
+
 	if (g_elf_hwcap2_ptr) {
-		orig_elf_hwcap2 = *g_elf_hwcap2_ptr;
-		*g_elf_hwcap2_ptr = g_cpu_feature_profile.hwcap2;
+		orig_elf_hwcap2 = READ_ONCE(*g_elf_hwcap2_ptr);
+		g_cpu_feature_profile.hwcap2 = desired2 & orig_elf_hwcap2;
+		dropped |= desired2 & ~orig_elf_hwcap2;
+	} else {
+		g_cpu_feature_profile.hwcap2 = 0;
 	}
 
+	if (dropped)
+		pr_info(SG_LOG_TAG
+			": hwcap profile trimmed to this core, dropped 0x%lx\n",
+			dropped);
+
+	if (g_cpu_feature_profile.hwcap != orig_elf_hwcap)
+		WRITE_ONCE(*g_elf_hwcap_ptr, g_cpu_feature_profile.hwcap);
+	if (g_elf_hwcap2_ptr &&
+	    g_cpu_feature_profile.hwcap2 != orig_elf_hwcap2)
+		WRITE_ONCE(*g_elf_hwcap2_ptr, g_cpu_feature_profile.hwcap2);
+
+	build_features_line();
 	return 0;
 }
 
 static void restore_cpu_feature_pointers(void)
 {
 	if (g_elf_hwcap_ptr)
-		*g_elf_hwcap_ptr = orig_elf_hwcap;
+		WRITE_ONCE(*g_elf_hwcap_ptr, orig_elf_hwcap);
 	if (g_elf_hwcap2_ptr)
-		*g_elf_hwcap2_ptr = orig_elf_hwcap2;
+		WRITE_ONCE(*g_elf_hwcap2_ptr, orig_elf_hwcap2);
 }
 
 // ============================================================================
@@ -275,24 +355,12 @@ static ssize_t hooked_auxv_read(struct file *file, char __user *buf,
 }
 
 // ============================================================================
-// CPUID Register Spoofing (CPUID instruction emulation)
-// ============================================================================
-
-static int cpuid_pre_handler(struct kprobe *p, struct pt_regs *regs)
-{
-	if (sg_forensic_is_ac_pid(current->tgid)) {
-		sg_forensic_log(current->pid, "cpuid", "accessed", 0);
-	}
-	return 0;
-}
-
-// ============================================================================
 // Per-CPU Feature Override
 // ============================================================================
 
 static int init_cpu_feature_override(void)
 {
-	int i;
+	size_t i;
 
 	for (i = 0; i < NR_CPUS; i++)
 		g_cpu_feature_profile.per_cpu_override[i] = true;
@@ -303,43 +371,6 @@ static int init_cpu_feature_override(void)
 // Hardware Capability Initialization
 // ============================================================================
 
-static sg_syscall_fn_t orig_getauxval;
-
-static asmlinkage long hooked_getauxval(unsigned long a0, unsigned long a1,
-				 unsigned long a2, unsigned long a3,
-				 unsigned long a4, unsigned long a5)
-{
-	unsigned long type = (unsigned long)a0;
-	unsigned long spoofed = 0;
-	bool handled = false;
-
-	switch (type) {
-	case AT_HWCAP:
-		spoofed = g_cpu_feature_profile.hwcap;
-		handled = true;
-		break;
-	case AT_HWCAP2:
-		spoofed = g_cpu_feature_profile.hwcap2;
-		handled = true;
-		break;
-	case AT_PAGESZ:
-		spoofed = PAGE_SIZE;
-		handled = true;
-		break;
-	case AT_CLKTCK:
-		spoofed = 100;
-		handled = true;
-		break;
-	}
-
-	if (handled) {
-		sg_forensic_log(current->pid, "getauxval", "spoofed_hwcap", (int)type);
-		return spoofed;
-	}
-
-	return orig_getauxval ? orig_getauxval(a0, a1, a2, a3, a4, a5) : -ENOSYS;
-}
-
 // ============================================================================
 // Initialization
 // ============================================================================
@@ -348,20 +379,6 @@ int l1_features_init(void)
 {
 	init_cpu_feature_override();
 	init_cpu_feature_pointers();
-
-	if (g_syms.sys_call_table) {
-#ifdef __NR_getauxval
-		sg_install_hook("l1_getauxval", SG_HOOK_SYSCALL,
-				(void *)(long)__NR_getauxval, hooked_getauxval,
-				(void **)&orig_getauxval);
-#endif
-	}
-
-	// Install kprobes
-	sg_install_hook("l1_cpuid", SG_HOOK_KPROBE,
-			"cpuid", cpuid_pre_handler, NULL);
-	sg_install_hook("l1_getauxval_kprobe", SG_HOOK_KPROBE,
-			"getauxval", cpuid_pre_handler, NULL);
 
 	// Hook auxv read for AT_HWCAP spoofing
 	if (g_syms.auxv_fops) {
@@ -377,20 +394,12 @@ int l1_features_init(void)
 				(void **)&orig_cpuinfo_show);
 	}
 
-	// Hook kernel's elf_hwcap for consistent spoofing
-	sg_install_hook("l1_elf_hwcap", SG_HOOK_KPROBE,
-			"elf_hwcap", cpuid_pre_handler, NULL);
-
 	return 0;
 }
 
 void l1_features_exit(void)
 {
 	restore_cpu_feature_pointers();
-	sg_uninstall_hook("l1_elf_hwcap");
 	sg_uninstall_hook("l1_cpuinfo_features");
 	sg_uninstall_hook("l1_auxv_hwcap");
-	sg_uninstall_hook("l1_getauxval_kprobe");
-	sg_uninstall_hook("l1_cpuid");
-	sg_uninstall_hook("l1_getauxval");
 }

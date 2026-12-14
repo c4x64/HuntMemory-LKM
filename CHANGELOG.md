@@ -36,6 +36,28 @@ compiled and modpost-clean against that tree.
   defined, `fget()` called without a prototype in four files (implicit-int
   truncating `struct file *`), and `pid << 32` on a 32-bit `int` in the
   timing jitter seed.
+- **CPU feature advertisement**: `layer1_cpu/cpu_features.c` overwrote the
+  kernel's global `elf_hwcap` with an SM8450 (Cortex-X2) mask on an mt6768
+  (Cortex-A55/A75), so every new process received `AT_HWCAP` bits for `sve`,
+  `sha3`, `sm3`, `sm4`, `sha512`, `jscvt`, `fcma`, `flagm`, `ssbs`,
+  `paca`/`pacg` that the core cannot decode. bionic resolves its ifuncs from
+  that mask, and unrelated binaries started dying with SIGILL (`cat
+  /proc/uptime` -> exit 132) within a second of `insmod`, which also took
+  `su` with it. The advertised mask is now `desired & real`: this layer can
+  hide a feature but can never invent one, and every dropped bit is logged
+  once at init. The `/proc/cpuinfo` `Features` line is rendered from the same
+  mask, so both views agree instead of contradicting each other. The
+  `elf_hwcap` kprobe (a data symbol) and the inert `getauxval` syscall hook
+  are gone; `getauxval()` is a libc call and has no syscall of its own.
+- **kprobe target policy**: `register_kprobe()` writes a BRK over the first
+  instruction of a symbol, so probing a data symbol replaces the variable's
+  contents. `sg_install_hook()` now resolves the symbol and refuses anything
+  outside `[_stext, _etext)`; the hook stays uninstalled instead of being
+  recorded as live.
+- **`/proc/cpuinfo` rewrite**: the Features substitution used `size_t` for a
+  signed shift and over-shortened the tail it moved, corrupting the rest of
+  the buffer whenever the spoofed line changed length. It is `ssize_t` now and
+  moves the exact tail.
 - **Compactness**: 187 unregistered `struct kprobe` descriptors and their
   dead argument locals removed; no behaviour change.
 - **Syscall hook ABI**: 4.14 arm64 dispatches `sys_call_table` entries with

@@ -164,6 +164,16 @@ int sg_install_hook(const char *name, enum sg_hook_strategy strategy,
 	}
 	case SG_HOOK_KPROBE:
 	case SG_HOOK_FTRACE:
+		/*
+		 * register_kprobe() plants a BRK at the symbol address.  On a
+		 * data symbol that overwrites the variable itself, so accept
+		 * only executable-segment addresses.
+		 */
+		if (!sg_kaddr_is_text((unsigned long)sg_ksym(target))) {
+			memset(slot, 0, sizeof(*slot));
+			ret = -EINVAL;
+			break;
+		}
 		slot->kp.symbol_name = (const char *)target;
 		slot->kp.pre_handler = (kprobe_pre_handler_t)new_fn;
 		ret = register_kprobe(&slot->kp);

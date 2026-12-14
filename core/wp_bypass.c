@@ -123,6 +123,21 @@ static int sg_window_init(void)
 }
 
 /*
+ * True only for the kernel's executable segment.  kprobes writes a BRK over
+ * the first instruction of a symbol, so a data symbol must never be accepted:
+ * the variable's contents would be replaced instead of trapped.
+ */
+bool sg_kaddr_is_text(unsigned long addr)
+{
+	unsigned long start = (unsigned long)sg_ksym("_stext");
+	unsigned long end = (unsigned long)sg_ksym("_etext");
+
+	if (!start || !end || end <= start)
+		return false;
+	return addr >= start && addr < end;
+}
+
+/*
  * Translate an address inside the kernel image to its physical page.
  *
  * __pa_symbol() is not usable from a module on every build (it either needs

@@ -121,6 +121,7 @@ void *sg_ksym(const char *name);
 
 int sg_patch_ptr(void **slot, void *val);
 void sg_patch_window_free(void);
+bool sg_kaddr_is_text(unsigned long addr);
 
 /* ============================================================================
  * Hook Engine
