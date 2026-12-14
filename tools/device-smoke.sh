@@ -20,7 +20,7 @@ die() { echo "FAIL: $*" >&2; exit 1; }
 "$ADB" shell 'su -c "dmesg -C" >/dev/null 2>&1'
 
 echo "insmod $KO"
-"$ADB" shell "su -c 'insmod $TMP'" || die "insmod rejected the module"
+"$ADB" shell "su -c 'insmod $TMP allow_unload=1'" || die "insmod rejected the module"
 
 # Every hook the module installs is reachable from a shell builtin or a
 # toybox applet: getuid/setuid family, openat, getdents64, ioctl, mmap/munmap,
@@ -51,8 +51,6 @@ BAD=$("$ADB" shell 'su -c "dmesg"' | grep -E 'Unable to handle|Internal error|ke
 
 "$ADB" shell "su -c 'cat /proc/singularity/status'" 2>/dev/null | head -20
 
-# Anti-tamper refuses delete_module for this module unless the recovery knob is on.
-"$ADB" shell "su -c 'echo 1 > /sys/module/singularity/parameters/allow_unload'" || die "allow_unload"
 "$ADB" shell "su -c 'rmmod singularity'" || die "rmmod"
 sleep 1
 BAD=$("$ADB" shell 'su -c "dmesg"' | tail -n 40 | grep -E 'Unable to handle|Internal error|BUG')
