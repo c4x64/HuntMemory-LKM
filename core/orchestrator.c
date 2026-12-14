@@ -138,6 +138,7 @@ void sg_orchestrator_exit(void)
 		sg_forensic_exit();
 		sg_entry_registry_cleanup();
 	}
+	sg_patch_window_free();
 	g_init_stage = 0;
 }
 

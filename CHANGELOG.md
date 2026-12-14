@@ -47,11 +47,18 @@ compiled and modpost-clean against that tree.
   Hooks now take the raw registers and call the captured original the same
   way; the `sg_syscall_fn_t` typedef documents the contract and the build
   stops with `#error` if the source is pointed at a >= 4.17 tree.
-- **Writable-text window**: `sg_patch_ptr()` flushes the kernel TLB between
-  flipping the PTE writable and performing the store, and again after
-  restoring it. A writable PTE is not visible to other CPUs until the stale
-  read-only translation is invalidated; the store faulted with an already
-  writable PTE on the device.
+- **Read-only patching**: `sg_patch_ptr()` no longer flips the PTE of the
+  target address. On this tree `mark_rodata_ro()` remaps `.rodata` with 2MB
+  block descriptors, so `apply_to_page_range()` mistakes a block pmd for a
+  page table and writes the edited PTE into the linear alias of the block -
+  which `mark_linear_text_alias_ro()` has already made read-only. That is
+  the `Unable to handle kernel write to read-only memory at
+  ffffffc001800160` fault on the first rodata hook. The patcher now keeps a
+  private vmalloc page, repoints its 4K PTE at the target page for the
+  length of one store, and restores it; the target mapping is never made
+  writable and its page-table layout does not matter. Addresses outside
+  `[_text, _end)` are refused instead of written, and a failed patch leaves
+  the hook uninstalled (fail closed).
 - **Hook install validation**: `sg_install_hook()` rejects syscall indices
   outside `[0, __NR_syscalls)` and entries that resolve to NULL instead of
   patching whatever follows the table.

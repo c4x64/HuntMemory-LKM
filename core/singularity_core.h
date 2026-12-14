@@ -119,9 +119,8 @@ void *sg_ksym(const char *name);
  * WP Bypass
  * ========================================================================= */
 
-unsigned long sg_wp_disable(unsigned long *irq_flags);
-void sg_wp_enable(unsigned long saved, unsigned long irq_flags);
-void sg_patch_ptr(void **slot, void *val);
+int sg_patch_ptr(void **slot, void *val);
+void sg_patch_window_free(void);
 
 /* ============================================================================
  * Hook Engine

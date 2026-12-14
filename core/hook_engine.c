@@ -22,9 +22,9 @@ static struct sg_hook_desc g_hooks[SG_MAX_HOOKS];
 static int g_hook_count;
 static DEFINE_MUTEX(g_hooks_lock);
 
-static void patch_slot(void **slot, void *val)
+static int patch_slot(void **slot, void *val)
 {
-	sg_patch_ptr(slot, val);
+	return sg_patch_ptr(slot, val);
 }
 
 static void uninstall_slot(struct sg_hook_desc *d)
@@ -133,9 +133,14 @@ int sg_install_hook(const char *name, enum sg_hook_strategy strategy,
 		void **fn_slot = (void **)target;
 
 		slot->orig_val = READ_ONCE(*fn_slot);
+		ret = patch_slot(fn_slot, new_fn);
+		if (ret) {
+			/* Fail closed: leave the slot unowned and unusable. */
+			memset(slot, 0, sizeof(*slot));
+			break;
+		}
 		if (orig_out)
 			*orig_out = slot->orig_val;
-		patch_slot(fn_slot, new_fn);
 		slot->expected_val = new_fn;
 		slot->installed = true;
 		g_hook_count++;
@@ -145,9 +150,13 @@ int sg_install_hook(const char *name, enum sg_hook_strategy strategy,
 		void **sys_slot = &g_syms.sys_call_table[(long)target];
 
 		slot->orig_val = READ_ONCE(*sys_slot);
+		ret = patch_slot(sys_slot, new_fn);
+		if (ret) {
+			memset(slot, 0, sizeof(*slot));
+			break;
+		}
 		if (orig_out)
 			*orig_out = slot->orig_val;
-		patch_slot(sys_slot, new_fn);
 		slot->expected_val = new_fn;
 		slot->installed = true;
 		g_hook_count++;
@@ -224,7 +233,8 @@ void sg_hook_verify_all(void)
 			continue;
 		}
 		if (READ_ONCE(*slot) != d->expected_val) {
-			patch_slot(slot, d->expected_val);
+			if (patch_slot(slot, d->expected_val) != 0)
+				continue;
 			repaired = true;
 		}
 	}

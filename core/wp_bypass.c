@@ -1,24 +1,37 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * Writable-window page patching.
+ * Patching read-only kernel-image memory.
  *
- * Kernel function-pointer and const-operations tables live in read-only
- * memory under CONFIG_STRICT_KERNEL_RWX.  Toggling a global WXN/CR0 flag is
- * not enough: the target page itself is mapped read-only.  This walks the
- * kernel page tables with apply_to_page_range(), makes the single target
- * page writable, stores the pointer, then restores the original PTE and
- * flushes the TLB entry.
+ * The image mapping is read-only under CONFIG_STRICT_KERNEL_RWX, and this
+ * vendor tree maps .rodata with 2MB block descriptors: mark_rodata_ro()
+ * calls update_mapping_prot() without NO_BLOCK_MAPPINGS.  Flipping the PTE
+ * of the target address therefore does not work here.
+ * apply_to_page_range() walks a block pmd as if it were a page table and
+ * writes the edited PTE into the block's backing memory.  That memory is the
+ * linear alias of .rodata, which mark_linear_text_alias_ro() has already
+ * made read-only, so the store faults inside sg_patch_ptr():
  *
- * apply_to_page_range() can allocate page tables, so this must not run with
- * interrupts disabled or under a spinlock.  Hook install/uninstall run in
- * process context; nothing here is called from a probe handler.
+ *   Unable to handle kernel write to read-only memory at ffffffc001800160
+ *   *pmd=...791                       (block descriptor, section base)
+ *
+ * Instead, keep one private vmalloc page and repoint its PTE at the target
+ * page for the duration of the store.  The PTE edited here always belongs to
+ * a 4K vmalloc mapping, so the target's page-table layout is irrelevant, and
+ * the target mapping is never made writable - no other CPU can observe a
+ * writable kernel text page at any point.
+ *
+ * Only kernel-image addresses are accepted.  A symbol that failed to
+ * resolve, or resolved to heap/vmalloc, is refused rather than written.
+ *
+ * Callers run in process context (module init/exit, watchdog kthread);
+ * vmalloc() and the TLB maintenance may sleep.
  */
 #include <linux/kernel.h>
 #include <linux/version.h>
 #include <linux/mm.h>
-#include <linux/sched/mm.h>
-#include <linux/spinlock.h>
+#include <linux/mutex.h>
 #include <linux/string.h>
+#include <linux/vmalloc.h>
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 0, 0)
 #include <linux/pgtable.h>
 #else
@@ -27,15 +40,25 @@
 #include <asm/tlbflush.h>
 #include "singularity_core.h"
 
-struct sg_pte_fix {
-	pte_t saved;
-	bool saved_valid;
+struct sg_patch_window {
+	void *addr;	/* private page, our writable view */
+	pte_t *ptep;	/* its PTE, captured once */
+	pte_t orig;	/* PTE that maps the private page */
+	bool ready;
 };
 
+struct sg_patch_ctx {
+	pte_t *ptep;
+	pte_t orig;
+	bool found;
+};
+
+static struct sg_patch_window g_win;
+static DEFINE_MUTEX(g_patch_lock);
+
 /*
- * init_mm is not exported on every target tree.  The resolver already has a
- * kallsyms handle, so fetch the address once on first use instead of taking
- * a link-time dependency.
+ * init_mm is not exported on every target tree; fetch it once through the
+ * same kallsyms handle the symbol resolver uses.
  */
 static struct mm_struct *sg_kernel_mm(void)
 {
@@ -47,82 +70,135 @@ static struct mm_struct *sg_kernel_mm(void)
 }
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 8, 0)
-static int sg_pte_make_rw(pte_t *ptep, unsigned long addr, void *data)
+static int sg_capture_pte(pte_t *ptep, unsigned long addr, void *data)
 #else
-static int sg_pte_make_rw(pte_t *ptep, struct page *pmd_page,
+static int sg_capture_pte(pte_t *ptep, struct page *pmd_page,
 			  unsigned long addr, void *data)
 #endif
 {
-	struct sg_pte_fix *fix = data;
-	pte_t pte = READ_ONCE(*ptep);
+	struct sg_patch_ctx *ctx = data;
 
-	fix->saved = pte;
-	fix->saved_valid = true;
-	set_pte(ptep, pte_mkwrite(pte_mkdirty(pte)));
+	ctx->ptep = ptep;
+	ctx->orig = READ_ONCE(*ptep);
+	ctx->found = true;
 	return 0;
 }
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 8, 0)
-static int sg_pte_restore(pte_t *ptep, unsigned long addr, void *data)
-#else
-static int sg_pte_restore(pte_t *ptep, struct page *pmd_page,
-			  unsigned long addr, void *data)
-#endif
+static int sg_window_init(void)
 {
-	struct sg_pte_fix *fix = data;
+	struct sg_patch_ctx ctx;
+	struct mm_struct *mm;
+	void *addr;
+	int ret;
 
-	set_pte(ptep, fix->saved);
-	return 0;
-}
+	if (g_win.ready)
+		return 0;
 
-void sg_patch_ptr(void **slot, void *val)
-{
-	unsigned long addr = (unsigned long)slot;
-	unsigned long start = addr & PAGE_MASK;
-	unsigned long len = PAGE_SIZE;
-	struct sg_pte_fix fix;
-	struct mm_struct *mm = sg_kernel_mm();
+	mm = sg_kernel_mm();
+	if (!mm)
+		return -ENOENT;
 
-	if (!mm) {
-		pr_warn_once(SG_LOG_TAG ": init_mm unavailable; hook write skipped\n");
-		return;
+	addr = vmalloc(PAGE_SIZE);
+	if (!addr)
+		return -ENOMEM;
+
+	/*
+	 * vmalloc() installs the mapping; this only reads its PTE.  vmalloc
+	 * areas are always mapped with 4K pages on this kernel, so no block
+	 * descriptor can be mistaken for a page table here.
+	 */
+	memset(&ctx, 0, sizeof(ctx));
+	ret = apply_to_page_range(mm, (unsigned long)addr, PAGE_SIZE,
+				  sg_capture_pte, &ctx);
+	if (ret || !ctx.found) {
+		vfree(addr);
+		return ret ? ret : -ENOENT;
 	}
 
-	memset(&fix, 0, sizeof(fix));
+	g_win.addr = addr;
+	g_win.ptep = ctx.ptep;
+	g_win.orig = ctx.orig;
+	g_win.ready = true;
+	return 0;
+}
 
-	if (apply_to_page_range(mm, start, len, sg_pte_make_rw, &fix) != 0 ||
-	    !fix.saved_valid) {
-		/*
-		 * The store below faults if the PTE is still read-only, so
-		 * fail closed instead of taking the machine down.
-		 */
+/*
+ * Translate an address inside the kernel image to its physical page.
+ *
+ * __pa_symbol() is not usable from a module on every build (it either needs
+ * kimage_voffset to be exported or CONFIG_DEBUG_VIRTUAL's helper), so the
+ * offset is read from kallsyms.  Addresses outside [_text, _end) are refused.
+ */
+static bool sg_image_phys(unsigned long addr, phys_addr_t *phys)
+{
+	unsigned long start = (unsigned long)sg_ksym("_text");
+	unsigned long end = (unsigned long)sg_ksym("_end");
+	u64 *voffset = sg_ksym("kimage_voffset");
+	u64 off;
+
+	if (!start || !end || !voffset)
+		return false;
+	if (addr < start || addr >= end)
+		return false;
+
+	off = READ_ONCE(*voffset);
+	if (!off || off > addr)
+		return false;
+
+	*phys = (phys_addr_t)(addr - off);
+	return pfn_valid((unsigned long)(*phys >> PAGE_SHIFT));
+}
+
+int sg_patch_ptr(void **slot, void *val)
+{
+	unsigned long addr = (unsigned long)slot;
+	unsigned long win;
+	phys_addr_t phys;
+
+	if (!slot)
+		return -EINVAL;
+
+	mutex_lock(&g_patch_lock);
+
+	if (sg_window_init() != 0) {
+		mutex_unlock(&g_patch_lock);
+		pr_warn_ratelimited(SG_LOG_TAG ": no patch window, write skipped\n");
+		return -ENOMEM;
+	}
+
+	if (!sg_image_phys(addr, &phys)) {
+		mutex_unlock(&g_patch_lock);
 		pr_warn_ratelimited(SG_LOG_TAG
-				    ": no write window at %lx, hook skipped\n",
-				    addr);
-		return;
+				    ": %lx is outside the kernel image, write skipped\n",
+				    (unsigned long)slot);
+		return -EINVAL;
 	}
 
 	/*
-	 * A writable PTE is not enough: every CPU still holds the read-only
-	 * translation until it is invalidated, and the store would fault on
-	 * a stale entry.  This is what the old code missed.
+	 * Point the private page at the target page, writable.  The target
+	 * mapping keeps its read-only PTE the whole time.
 	 */
-	flush_tlb_kernel_range(start, start + len);
+	win = (unsigned long)g_win.addr;
+	set_pte(g_win.ptep, pfn_pte(phys >> PAGE_SHIFT, PAGE_KERNEL));
+	flush_tlb_kernel_range(win, win + PAGE_SIZE);
 
-	WRITE_ONCE(*slot, val);
+	memcpy((void *)(win + (addr & ~PAGE_MASK)), &val, sizeof(val));
 
-	apply_to_page_range(mm, start, len, sg_pte_restore, &fix);
-	flush_tlb_kernel_range(start, start + len);
-}
+	set_pte(g_win.ptep, g_win.orig);
+	flush_tlb_kernel_range(win, win + PAGE_SIZE);
 
-/* Legacy interface retained for callers outside the hook engine. */
-unsigned long sg_wp_disable(unsigned long *irq_flags)
-{
-	if (irq_flags)
-		*irq_flags = 0;
+	mutex_unlock(&g_patch_lock);
 	return 0;
 }
 
-void sg_wp_enable(unsigned long saved, unsigned long irq_flags)
+void sg_patch_window_free(void)
 {
+	mutex_lock(&g_patch_lock);
+	if (g_win.ready) {
+		g_win.ready = false;
+		g_win.ptep = NULL;
+		vfree(g_win.addr);
+		g_win.addr = NULL;
+	}
+	mutex_unlock(&g_patch_lock);
 }
