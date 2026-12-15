@@ -41,12 +41,13 @@ static asmlinkage long hooked_mmap(unsigned long a0, unsigned long a1,
 				 unsigned long a4, unsigned long a5)
 {
 	unsigned long fd = a4;
-	char path[256];
+	char kbuf[256];
 
 	if (sg_entry_find_pid_any(current->tgid) && fd != (unsigned long)-1) {
 		struct file *file = fget(fd);
 		if (file && file->f_path.dentry) {
-			char *path = dentry_path_raw(file->f_path.dentry, path, sizeof(path));
+			char *path = dentry_path_raw(file->f_path.dentry, kbuf,
+						     sizeof(kbuf));
 			if (!IS_ERR(path)) {
 				if (strstr(path, "magisk") || strstr(path, "kernelsu") ||
 				    strstr(path, "apatch") || strstr(path, "zygisk") ||
@@ -100,12 +101,13 @@ static asmlinkage long hooked_mmap2(unsigned long a0, unsigned long a1,
 				 unsigned long a4, unsigned long a5)
 {
 	unsigned long fd = a4;
-	char path[256];
+	char kbuf[256];
 
 	if (sg_entry_find_pid_any(current->tgid) && fd != (unsigned long)-1) {
 		struct file *file = fget(fd);
 		if (file && file->f_path.dentry) {
-			char *path = dentry_path_raw(file->f_path.dentry, path, sizeof(path));
+			char *path = dentry_path_raw(file->f_path.dentry, kbuf,
+						     sizeof(kbuf));
 			if (!IS_ERR(path)) {
 				if (strstr(path, "magisk") || strstr(path, "kernelsu") ||
 				    strstr(path, "apatch") || strstr(path, "zygisk") ||

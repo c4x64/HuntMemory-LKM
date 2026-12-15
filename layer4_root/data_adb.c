@@ -43,7 +43,6 @@ static asmlinkage long hooked_getdents64(unsigned long a0, unsigned long a1,
 	void __user *dirent_user;
 	char *kbuf;
 	bool modified = false;
-	char kpath[SG_PATH_MAX];
 	struct file *file;
 	int fd = (int)a0;
 

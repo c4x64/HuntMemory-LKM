@@ -6,6 +6,18 @@
 #include <linux/string.h>
 #include "singularity_core.h"
 
+/*
+ * Match su by basename.  A substring test for "su" would claim any path that
+ * merely contains those two letters.
+ */
+static bool sg_path_is_su(const char *path)
+{
+	const char *base = strrchr(path, '/');
+
+	base = base ? base + 1 : path;
+	return strcmp(base, "su") == 0;
+}
+
 static ssize_t (*orig_exe_readlink)(struct dentry *dentry, char __user *buf, int bufsiz);
 
 static ssize_t hooked_exe_readlink(struct dentry *dentry, char __user *buf, int bufsiz)
