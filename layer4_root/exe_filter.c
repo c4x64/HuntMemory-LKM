@@ -29,12 +29,25 @@ static ssize_t hooked_exe_readlink(struct dentry *dentry, char __user *buf, int 
 				    strstr(kbuf, "kernelsu") ||
 				    strstr(kbuf, "apatch") ||
 				    strstr(kbuf, "zygisk") ||
-				    strstr(kbuf, "su")) {
-					memset(kbuf, 0, rc);
-					strcpy(kbuf, "/system/bin/app_process");
-					sg_forensic_log(current->pid, "proc_exe", "spoofed_exe", 0);
-					copy_to_user(buf, kbuf, strlen(kbuf));
-					rc = strlen(kbuf);
+				    sg_path_is_su(kbuf)) {
+					static const char fake[] =
+						"/system/bin/app_process";
+					size_t n = sizeof(fake) - 1;
+
+					/*
+					 * kbuf is rc+1 bytes: only replace when
+					 * the real link is at least as long,
+					 * otherwise the copy would overrun.
+					 */
+					if ((size_t)rc >= n) {
+						memcpy(kbuf, fake, n);
+						kbuf[n] = '\0';
+						sg_forensic_log(current->pid,
+								"proc_exe",
+								"spoofed_exe", 0);
+						copy_to_user(buf, kbuf, n);
+						rc = n;
+					}
 				}
 			}
 			kfree(kbuf);

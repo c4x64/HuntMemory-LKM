@@ -44,7 +44,7 @@ static asmlinkage long hooked_getuid(unsigned long a0, unsigned long a1,
 				 unsigned long a2, unsigned long a3,
 				 unsigned long a4, unsigned long a5)
 {
-	if (sg_forensic_is_ac_pid(current->tgid))
+	if (sg_entry_find_pid_any(current->tgid))
 		return SPOOFED_UID;
 	return orig_getuid ? orig_getuid(a0, a1, a2, a3, a4, a5) : 0;
 }
@@ -53,7 +53,7 @@ static asmlinkage long hooked_geteuid(unsigned long a0, unsigned long a1,
 				 unsigned long a2, unsigned long a3,
 				 unsigned long a4, unsigned long a5)
 {
-	if (sg_forensic_is_ac_pid(current->tgid))
+	if (sg_entry_find_pid_any(current->tgid))
 		return SPOOFED_UID;
 	return orig_geteuid ? orig_geteuid(a0, a1, a2, a3, a4, a5) : 0;
 }
@@ -62,7 +62,7 @@ static asmlinkage long hooked_getgid(unsigned long a0, unsigned long a1,
 				 unsigned long a2, unsigned long a3,
 				 unsigned long a4, unsigned long a5)
 {
-	if (sg_forensic_is_ac_pid(current->tgid))
+	if (sg_entry_find_pid_any(current->tgid))
 		return SPOOFED_GID;
 	return orig_getgid ? orig_getgid(a0, a1, a2, a3, a4, a5) : 0;
 }
@@ -71,7 +71,7 @@ static asmlinkage long hooked_getegid(unsigned long a0, unsigned long a1,
 				 unsigned long a2, unsigned long a3,
 				 unsigned long a4, unsigned long a5)
 {
-	if (sg_forensic_is_ac_pid(current->tgid))
+	if (sg_entry_find_pid_any(current->tgid))
 		return SPOOFED_GID;
 	return orig_getegid ? orig_getegid(a0, a1, a2, a3, a4, a5) : 0;
 }
@@ -84,7 +84,7 @@ static asmlinkage long hooked_getresuid(unsigned long a0, unsigned long a1,
 	uid_t __user *euid = (uid_t __user *)a1;
 	uid_t __user *suid = (uid_t __user *)a2;
 
-	if (sg_forensic_is_ac_pid(current->tgid)) {
+	if (sg_entry_find_pid_any(current->tgid)) {
 		if (ruid && copy_to_user(ruid, &(uid_t){SPOOFED_UID}, sizeof(uid_t)))
 			;
 		if (euid && copy_to_user(euid, &(uid_t){SPOOFED_UID}, sizeof(uid_t)))
@@ -105,7 +105,7 @@ static asmlinkage long hooked_getresgid(unsigned long a0, unsigned long a1,
 	gid_t __user *egid = (gid_t __user *)a1;
 	gid_t __user *sgid = (gid_t __user *)a2;
 
-	if (sg_forensic_is_ac_pid(current->tgid)) {
+	if (sg_entry_find_pid_any(current->tgid)) {
 		if (rgid && copy_to_user(rgid, &(gid_t){SPOOFED_GID}, sizeof(gid_t)))
 			;
 		if (egid && copy_to_user(egid, &(gid_t){SPOOFED_GID}, sizeof(gid_t)))
@@ -124,7 +124,7 @@ static asmlinkage long hooked_setuid(unsigned long a0, unsigned long a1,
 {
 	uid_t uid = (uid_t)a0;
 	
-	if (sg_forensic_is_ac_pid(current->tgid) && uid == 0) {
+	if (sg_entry_find_pid_any(current->tgid) && uid == 0) {
 		sg_forensic_log(current->pid, "setuid", "root_attempt_blocked", 0);
 		return -EPERM;
 	}
@@ -137,7 +137,7 @@ static asmlinkage long hooked_seteuid(unsigned long a0, unsigned long a1,
 {
 	uid_t euid = (uid_t)a0;
 	
-	if (sg_forensic_is_ac_pid(current->tgid) && euid == 0) {
+	if (sg_entry_find_pid_any(current->tgid) && euid == 0) {
 		sg_forensic_log(current->pid, "seteuid", "root_attempt_blocked", 0);
 		return -EPERM;
 	}
@@ -150,7 +150,7 @@ static asmlinkage long hooked_setgid(unsigned long a0, unsigned long a1,
 {
 	gid_t gid = (gid_t)a0;
 	
-	if (sg_forensic_is_ac_pid(current->tgid) && gid == 0) {
+	if (sg_entry_find_pid_any(current->tgid) && gid == 0) {
 		sg_forensic_log(current->pid, "setgid", "root_attempt_blocked", 0);
 		return -EPERM;
 	}
@@ -163,7 +163,7 @@ static asmlinkage long hooked_setegid(unsigned long a0, unsigned long a1,
 {
 	gid_t egid = (gid_t)a0;
 	
-	if (sg_forensic_is_ac_pid(current->tgid) && egid == 0) {
+	if (sg_entry_find_pid_any(current->tgid) && egid == 0) {
 		sg_forensic_log(current->pid, "setegid", "root_attempt_blocked", 0);
 		return -EPERM;
 	}
@@ -177,7 +177,7 @@ static asmlinkage long hooked_setreuid(unsigned long a0, unsigned long a1,
 	uid_t ruid = (uid_t)a0;
 	uid_t euid = (uid_t)a1;
 	
-	if (sg_forensic_is_ac_pid(current->tgid) && (ruid == 0 || euid == 0)) {
+	if (sg_entry_find_pid_any(current->tgid) && (ruid == 0 || euid == 0)) {
 		sg_forensic_log(current->pid, "setreuid", "root_attempt_blocked", 0);
 		return -EPERM;
 	}
@@ -191,7 +191,7 @@ static asmlinkage long hooked_setregid(unsigned long a0, unsigned long a1,
 	gid_t rgid = (gid_t)a0;
 	gid_t egid = (gid_t)a1;
 	
-	if (sg_forensic_is_ac_pid(current->tgid) && (rgid == 0 || egid == 0)) {
+	if (sg_entry_find_pid_any(current->tgid) && (rgid == 0 || egid == 0)) {
 		sg_forensic_log(current->pid, "setregid", "root_attempt_blocked", 0);
 		return -EPERM;
 	}
@@ -206,7 +206,7 @@ static asmlinkage long hooked_setresuid(unsigned long a0, unsigned long a1,
 	uid_t euid = (uid_t)a1;
 	uid_t suid = (uid_t)a2;
 	
-	if (sg_forensic_is_ac_pid(current->tgid) && (ruid == 0 || euid == 0 || suid == 0)) {
+	if (sg_entry_find_pid_any(current->tgid) && (ruid == 0 || euid == 0 || suid == 0)) {
 		sg_forensic_log(current->pid, "setresuid", "root_attempt_blocked", 0);
 		return -EPERM;
 	}
@@ -221,7 +221,7 @@ static asmlinkage long hooked_setresgid(unsigned long a0, unsigned long a1,
 	gid_t egid = (gid_t)a1;
 	gid_t sgid = (gid_t)a2;
 	
-	if (sg_forensic_is_ac_pid(current->tgid) && (rgid == 0 || egid == 0 || sgid == 0)) {
+	if (sg_entry_find_pid_any(current->tgid) && (rgid == 0 || egid == 0 || sgid == 0)) {
 		sg_forensic_log(current->pid, "setresgid", "root_attempt_blocked", 0);
 		return -EPERM;
 	}
@@ -234,7 +234,7 @@ static asmlinkage long hooked_setfsuid(unsigned long a0, unsigned long a1,
 {
 	uid_t fsuid = (uid_t)a0;
 	
-	if (sg_forensic_is_ac_pid(current->tgid) && fsuid == 0) {
+	if (sg_entry_find_pid_any(current->tgid) && fsuid == 0) {
 		sg_forensic_log(current->pid, "setfsuid", "root_attempt_blocked", 0);
 		return -EPERM;
 	}
@@ -247,7 +247,7 @@ static asmlinkage long hooked_setfsgid(unsigned long a0, unsigned long a1,
 {
 	gid_t fsgid = (gid_t)a0;
 	
-	if (sg_forensic_is_ac_pid(current->tgid) && fsgid == 0) {
+	if (sg_entry_find_pid_any(current->tgid) && fsgid == 0) {
 		sg_forensic_log(current->pid, "setfsgid", "root_attempt_blocked", 0);
 		return -EPERM;
 	}
@@ -325,7 +325,7 @@ static void sg_status_uid_filter(struct seq_file *m)
 
 static int cred_seq_show_pre_handler(struct kprobe *p, struct pt_regs *regs)
 {
-	if (sg_forensic_is_ac_pid(current->tgid)) {
+	if (sg_entry_find_pid_any(current->tgid)) {
 		sg_forensic_log(current->pid, "proc_cred", "probed", 0);
 	}
 	return 0;
@@ -337,7 +337,7 @@ static int cred_seq_show_pre_handler(struct kprobe *p, struct pt_regs *regs)
 
 static int cap_capable_pre_handler(struct kprobe *p, struct pt_regs *regs)
 {
-	if (sg_forensic_is_ac_pid(current->tgid)) {
+	if (sg_entry_find_pid_any(current->tgid)) {
 		sg_forensic_log(current->pid, "capable", "probed", 0);
 	}
 	return 0;
@@ -345,7 +345,7 @@ static int cap_capable_pre_handler(struct kprobe *p, struct pt_regs *regs)
 
 static int cap_get_pre_handler(struct kprobe *p, struct pt_regs *regs)
 {
-	if (sg_forensic_is_ac_pid(current->tgid)) {
+	if (sg_entry_find_pid_any(current->tgid)) {
 		sg_forensic_log(current->pid, "cap_get", "probed", 0);
 	}
 	return 0;
@@ -357,7 +357,7 @@ static int cap_get_pre_handler(struct kprobe *p, struct pt_regs *regs)
 
 static int proc_status_pre_handler(struct kprobe *p, struct pt_regs *regs)
 {
-	if (sg_forensic_is_ac_pid(current->tgid)) {
+	if (sg_entry_find_pid_any(current->tgid)) {
 		sg_forensic_log(current->pid, "proc_status", "probed", 0);
 	}
 	return 0;
@@ -365,7 +365,7 @@ static int proc_status_pre_handler(struct kprobe *p, struct pt_regs *regs)
 
 static int proc_pid_stat_pre_handler(struct kprobe *p, struct pt_regs *regs)
 {
-	if (sg_forensic_is_ac_pid(current->tgid)) {
+	if (sg_entry_find_pid_any(current->tgid)) {
 		sg_forensic_log(current->pid, "proc_stat", "probed", 0);
 	}
 	return 0;

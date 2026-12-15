@@ -87,7 +87,10 @@ static int prop_get_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	if (sg_forensic_is_ac_pid(current->tgid) && key && value) {
 		for (i = 0; i < ARRAY_SIZE(g_prop_overrides); i++) {
 			if (strcmp(key, g_prop_overrides[i].key) == 0) {
-				strcpy(value, g_prop_overrides[i].val);
+				/* __system_property_get() hands us a 92-byte
+				 * PROP_VALUE_MAX buffer; never run past it. */
+				strncpy(value, g_prop_overrides[i].val, 91);
+				value[91] = '\0';
 				sg_forensic_log(current->pid, "prop_get", g_prop_overrides[i].key, 0);
 				return 1;
 			}
