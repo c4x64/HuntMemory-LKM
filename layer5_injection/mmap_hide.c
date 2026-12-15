@@ -24,6 +24,18 @@
 static sg_syscall_fn_t orig_mmap;
 static sg_syscall_fn_t orig_mprotect;
 
+/*
+ * Match the su binary by basename, not by substring: a substring test for
+ * "su" rejects any mapped file whose path happens to contain those letters.
+ */
+static bool sg_path_is_su(const char *path)
+{
+	const char *base = strrchr(path, '/');
+
+	base = base ? base + 1 : path;
+	return strcmp(base, "su") == 0;
+}
+
 static asmlinkage long hooked_mmap(unsigned long a0, unsigned long a1,
 				 unsigned long a2, unsigned long a3,
 				 unsigned long a4, unsigned long a5)
@@ -38,7 +50,7 @@ static asmlinkage long hooked_mmap(unsigned long a0, unsigned long a1,
 			if (!IS_ERR(path)) {
 				if (strstr(path, "magisk") || strstr(path, "kernelsu") ||
 				    strstr(path, "apatch") || strstr(path, "zygisk") ||
-				    strstr(path, "su")) {
+				    sg_path_is_su(path)) {
 					fput(file);
 					sg_forensic_log(current->pid, "mmap", "blocked_suspicious_file", fd);
 					return -EACCES;
@@ -97,7 +109,7 @@ static asmlinkage long hooked_mmap2(unsigned long a0, unsigned long a1,
 			if (!IS_ERR(path)) {
 				if (strstr(path, "magisk") || strstr(path, "kernelsu") ||
 				    strstr(path, "apatch") || strstr(path, "zygisk") ||
-				    strstr(path, "su")) {
+				    sg_path_is_su(path)) {
 					fput(file);
 					sg_forensic_log(current->pid, "mmap2", "blocked_suspicious_file", fd);
 					return -EACCES;

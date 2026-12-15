@@ -100,7 +100,7 @@ static asmlinkage long hooked_getdents64(unsigned long a0, unsigned long a1,
 			}
 
 			kvfree(kbuf);
-			fput(file);
+			/* fput() already ran before orig_getdents64(). */
 			return total;
 		}
 	}

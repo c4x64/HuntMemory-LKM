@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0
 #include <linux/kernel.h>
+#include <linux/cred.h>
 #include <linux/uaccess.h>
 #include <linux/string.h>
 #include <uapi/asm/unistd.h>
@@ -39,6 +40,20 @@ static const char * const g_su_paths[] = {
 
 static sg_syscall_fn_t orig_faccessat;
 
+/*
+ * Android application uids start at 10000; the adb shell is 2000 and the root
+ * manager is 0.  Hiding su from every caller makes the device unrootable the
+ * moment the module loads, because an unprivileged shell has to exec
+ * /system/bin/su to become root.  Restrict the lie to app processes, which is
+ * where existence probes run, and leave the root path intact.
+ */
+#define SG_AID_APP_START 10000
+
+static bool hide_from_caller(void)
+{
+	return __kuid_val(current_cred()->uid) >= SG_AID_APP_START;
+}
+
 static bool is_su_path(const char *path)
 {
 	int i;
@@ -57,7 +72,8 @@ static asmlinkage long hooked_faccessat(unsigned long a0, unsigned long a1,
 	char kpath[SG_PATH_MAX];
 	const char __user *upath = (const char __user *)a1;
 
-	if (upath && strncpy_from_user(kpath, upath, sizeof(kpath)) > 0) {
+	if (upath && hide_from_caller() &&
+	    strncpy_from_user(kpath, upath, sizeof(kpath)) > 0) {
 		kpath[sizeof(kpath) - 1] = '\0';
 		if (is_su_path(kpath)) {
 			sg_forensic_log(current->pid, "faccessat", kpath, -ENOENT);
