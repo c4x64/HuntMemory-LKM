@@ -299,20 +299,53 @@ static bool sg_port_is_suspicious(__be16 port)
 	return p == 1337 || p == 31337 || p == 5555 || p == 5554;
 }
 
+/*
+ * Both hooks parse the L3/L4 headers of arbitrary packets.  skb->data is not
+ * guaranteed to hold the whole header and a crafted ihl can point outside the
+ * buffer, so every dereference is preceded by a length check.
+ */
+static bool nf_l4_ready(struct sk_buff *skb, unsigned int *ihl_out)
+{
+	struct iphdr *iph;
+	unsigned int ihl, need;
+
+	if (!pskb_may_pull(skb, sizeof(struct iphdr)))
+		return false;
+
+	iph = ip_hdr(skb);
+	if (iph->version != 4 || iph->ihl < 5)
+		return false;
+
+	/* Only the first fragment carries a transport header. */
+	if (ntohs(iph->frag_off) & 0x3fff)
+		return false;
+
+	ihl = iph->ihl * 4;
+	need = ihl + max_t(unsigned int, sizeof(struct tcphdr),
+			   sizeof(struct udphdr));
+	if (!pskb_may_pull(skb, need))
+		return false;
+
+	/* pskb_may_pull() may have moved the linear area. */
+	*ihl_out = ihl;
+	return true;
+}
+
 static unsigned int nf_hook_in(void *priv, struct sk_buff *skb,
 			       const struct nf_hook_state *state)
 {
 	struct iphdr *iph;
+	unsigned int ihl;
 
-	if (!skb)
+	if (!skb || skb->protocol != htons(ETH_P_IP))
 		return NF_ACCEPT;
 
-	if (skb->protocol != htons(ETH_P_IP))
+	if (!nf_l4_ready(skb, &ihl))
 		return NF_ACCEPT;
 
 	iph = ip_hdr(skb);
 	if (iph->protocol == IPPROTO_TCP) {
-		struct tcphdr *th = (struct tcphdr *)((void *)iph + iph->ihl * 4);
+		struct tcphdr *th = (struct tcphdr *)((void *)iph + ihl);
 
 		if (sg_port_is_suspicious(th->dest)) {
 			sg_forensic_log(current->pid, "nf_hook",
@@ -320,7 +353,7 @@ static unsigned int nf_hook_in(void *priv, struct sk_buff *skb,
 			return NF_DROP;
 		}
 	} else if (iph->protocol == IPPROTO_UDP) {
-		struct udphdr *uh = (struct udphdr *)((void *)iph + iph->ihl * 4);
+		struct udphdr *uh = (struct udphdr *)((void *)iph + ihl);
 
 		if (sg_port_is_suspicious(uh->dest)) {
 			sg_forensic_log(current->pid, "nf_hook",
@@ -335,16 +368,17 @@ static unsigned int nf_hook_out(void *priv, struct sk_buff *skb,
 				const struct nf_hook_state *state)
 {
 	struct iphdr *iph;
+	unsigned int ihl;
 
-	if (!skb)
+	if (!skb || skb->protocol != htons(ETH_P_IP))
 		return NF_ACCEPT;
 
-	if (skb->protocol != htons(ETH_P_IP))
+	if (!nf_l4_ready(skb, &ihl))
 		return NF_ACCEPT;
 
 	iph = ip_hdr(skb);
 	if (iph->protocol == IPPROTO_TCP) {
-		struct tcphdr *th = (struct tcphdr *)((void *)iph + iph->ihl * 4);
+		struct tcphdr *th = (struct tcphdr *)((void *)iph + ihl);
 
 		if (sg_port_is_suspicious(th->dest) ||
 		    sg_port_is_suspicious(th->source)) {
@@ -353,7 +387,7 @@ static unsigned int nf_hook_out(void *priv, struct sk_buff *skb,
 			return NF_DROP;
 		}
 	} else if (iph->protocol == IPPROTO_UDP) {
-		struct udphdr *uh = (struct udphdr *)((void *)iph + iph->ihl * 4);
+		struct udphdr *uh = (struct udphdr *)((void *)iph + ihl);
 
 		if (sg_port_is_suspicious(uh->dest) ||
 		    sg_port_is_suspicious(uh->source)) {

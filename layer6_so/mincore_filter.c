@@ -36,9 +36,6 @@ static asmlinkage long hooked_mincore(unsigned long a0, unsigned long a1,
 	size_t nr = 0, i;
 	struct sg_entry *e;
 	unsigned long irq_flags;
-	struct mm_struct *mm;
-	struct vm_area_struct *vma;
-	bool vma_found;
 
 	if (!orig_mincore)
 		return -ENOSYS;
@@ -58,41 +55,30 @@ static asmlinkage long hooked_mincore(unsigned long a0, unsigned long a1,
 	if (!ranges)
 		return rc;
 
-	// Get target mm for VMA validation
-	mm = get_task_mm(current);
-	if (!mm)
-		return rc;
-
+	/*
+	 * g_entries_lock is held with IRQs off, so nothing here may sleep.
+	 * The VMA cross-check that used to run here took mmap_sem inside the
+	 * lock, which schedules in atomic context; the registry values are
+	 * authoritative and a stale range only makes clear_user() fail.
+	 */
 	spin_lock_irqsave(&g_entries_lock, irq_flags);
 	list_for_each_entry(e, &g_entries, list) {
-		if (e->pid != current->tgid || !(e->flags & HK_FLAG_MINCORE) || e->size == 0)
+		unsigned long ov_s, ov_e;
+
+		if (e->pid != current->tgid ||
+		    !(e->flags & HK_FLAG_MINCORE) || e->size == 0)
 			continue;
 
-		// Validate against actual VMAs
-		vma_found = false;
-		sg_mmap_read_lock(mm);
-		vma = mm->mmap;
-		for (; vma; vma = vma->vm_next) {
-			if (vma->vm_start >= e->base && vma->vm_end <= e->base + e->size) {
-				vma_found = true;
-				break;
-			}
-		}
-		sg_mmap_read_unlock(mm);
-
-		if (!vma_found)
-			continue;
-
-		unsigned long ov_s = max(start, e->base);
-		unsigned long ov_e = min(end, e->base + e->size);
+		ov_s = max(start, e->base);
+		ov_e = min(end, e->base + e->size);
 		if (ov_s < ov_e && nr < SG_MAX_ENTRIES) {
 			ranges[nr].off = (ov_s - start) >> PAGE_SHIFT;
-			ranges[nr].len = ((ov_e - ov_s) + PAGE_SIZE - 1) >> PAGE_SHIFT;
+			ranges[nr].len = ((ov_e - ov_s) + PAGE_SIZE - 1) >>
+					 PAGE_SHIFT;
 			nr++;
 		}
 	}
 	spin_unlock_irqrestore(&g_entries_lock, irq_flags);
-	mmput(mm);
 
 	for (i = 0; i < nr; i++) {
 		if (ranges[i].off + ranges[i].len <= nr_pages) {

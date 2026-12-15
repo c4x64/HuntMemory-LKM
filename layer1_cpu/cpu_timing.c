@@ -192,7 +192,7 @@ static asmlinkage long hooked_clock_gettime(unsigned long a0, unsigned long a1,
 		return rc;
 
 	if (sg_forensic_is_ac_pid(current->tgid) &&
-	    (which_clock == CLOCK_MONOTONIC || which_clock == CLOCK_MONOTONIC_RAW ||
+	    (which_clock == CLOCK_MONOTONIC ||
 	     which_clock == CLOCK_BOOTTIME || which_clock == CLOCK_REALTIME ||
 	     which_clock == CLOCK_MONOTONIC_COARSE || which_clock == CLOCK_REALTIME_COARSE)) {
 		if (copy_from_user(&kts, tp, sizeof(kts)) == 0) {

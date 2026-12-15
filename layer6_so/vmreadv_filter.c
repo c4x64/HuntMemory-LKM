@@ -61,8 +61,6 @@ static asmlinkage long hooked_process_vm_readv(unsigned long a0, unsigned long a
 	size_t nr_snaps = 0, si;
 	struct sg_entry *e;
 	unsigned long irq_flags;
-	struct mm_struct *mm;
-	struct vm_area_struct *vma;
 
 	if (!orig_process_vm_readv)
 		return -ENOSYS;
@@ -94,40 +92,19 @@ static asmlinkage long hooked_process_vm_readv(unsigned long a0, unsigned long a
 	    copy_from_user(rvec, rvec_user, riovcnt * sizeof(struct iovec)))
 		goto out_free;
 
-	// Validate VMAs in target process
-	{
-		struct pid *pidp = find_get_pid(target_pid);
-		struct task_struct *task = pidp ? get_pid_task(pidp, PIDTYPE_PID) : NULL;
-
-		mm = task ? get_task_mm(task) : NULL;
-		if (task)
-			put_task_struct(task);
-		if (pidp)
-			put_pid(pidp);
-	}
-	if (!mm)
-		goto out_free;
-
+	/*
+	 * Snapshot the registered ranges.  This used to walk the target's VMAs
+	 * with mmap_sem held while g_entries_lock was held with IRQs off;
+	 * down_read() can sleep, which is illegal in that context.  The walk
+	 * only cross-checked base/size against the VMA list, and both values
+	 * come from the registry that created them: a stale range merely makes
+	 * zeroing a few user bytes fail without effect.
+	 */
 	spin_lock_irqsave(&g_entries_lock, irq_flags);
 	list_for_each_entry(e, &g_entries, list) {
-		if (e->pid != target_pid || !(e->flags & HK_FLAG_VM_READV) || e->size == 0)
+		if (e->pid != target_pid ||
+		    !(e->flags & HK_FLAG_VM_READV) || e->size == 0)
 			continue;
-
-		// Verify against actual VMAs in target process
-		bool vma_valid = false;
-		sg_mmap_read_lock(mm);
-		vma = mm->mmap;
-		for (; vma; vma = vma->vm_next) {
-			if (vma->vm_start >= e->base && vma->vm_end <= e->base + e->size) {
-				vma_valid = true;
-				break;
-			}
-		}
-		sg_mmap_read_unlock(mm);
-
-		if (!vma_valid)
-			continue;
-
 		if (nr_snaps < SG_MAX_ENTRIES) {
 			snaps[nr_snaps].base = e->base;
 			snaps[nr_snaps].size = e->size;
@@ -136,7 +113,6 @@ static asmlinkage long hooked_process_vm_readv(unsigned long a0, unsigned long a
 		}
 	}
 	spin_unlock_irqrestore(&g_entries_lock, irq_flags);
-	mmput(mm);
 
 	for (ri = 0; ri < riovcnt && r_stream_off < (unsigned long)rc; ri++) {
 		unsigned long r_base = (unsigned long)rvec[ri].iov_base;

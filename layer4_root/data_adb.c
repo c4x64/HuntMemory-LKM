@@ -53,10 +53,15 @@ static asmlinkage long hooked_getdents64(unsigned long a0, unsigned long a1,
 	if (!file)
 		return orig_getdents64(a0, a1, a2, a3, a4, a5);
 
-	if (file->f_path.dentry && file->f_path.dentry->d_parent) {
-		struct dentry *parent = file->f_path.dentry->d_parent;
-		if (parent->d_name.name &&
-		    strcmp(parent->d_name.name, "data") == 0) {
+	if (file->f_path.dentry) {
+		/*
+		 * Listing /data: the opened dentry is "data" and its parent is
+		 * "/".  Comparing the parent never matched, so /data/adb was
+		 * never hidden.
+		 */
+		const char *dname = file->f_path.dentry->d_name.name;
+
+		if (dname && strcmp(dname, "data") == 0) {
 			fput(file);
 			rc = orig_getdents64(a0, a1, a2, a3, a4, a5);
 			if (rc <= 0 || sg_entry_count() == 0)
@@ -99,6 +104,14 @@ static asmlinkage long hooked_getdents64(unsigned long a0, unsigned long a1,
 			}
 
 			kvfree(kbuf);
+
+			/*
+			 * Every record in this chunk was hidden: returning 0
+			 * would tell readdir() the directory ended.  Ask for the
+			 * next chunk instead.
+			 */
+			if (total == 0)
+				return orig_getdents64(a0, a1, a2, a3, a4, a5);
 			/* fput() already ran before orig_getdents64(). */
 			return total;
 		}

@@ -95,6 +95,11 @@ static asmlinkage long hooked_getdents64(unsigned long a0, unsigned long a1,
 	}
 
 	kvfree(kbuf);
+
+	/* All records hidden: 0 would read as end-of-directory. */
+	if (total == 0)
+		return orig_getdents64(a0, a1, a2, a3, a4, a5);
+
 	return total;
 }
 
