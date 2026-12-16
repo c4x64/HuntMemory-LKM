@@ -159,6 +159,7 @@ struct sg_hook_desc {
 	void *expected_val; /* stored for watchdog verification */
 	bool installed;
 	struct kprobe kp;   /* must stay at a stable address */
+	kprobe_pre_handler_t user_pre;	/* called by the trampoline */
 };
 
 int sg_install_hook(const char *name, enum sg_hook_strategy strategy,

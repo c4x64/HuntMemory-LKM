@@ -83,15 +83,15 @@ int sg_dir_filtered_iterate(struct file *file, struct dir_context *ctx,
 
 	orig_actor = ctx->actor;
 
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0)
-	struct dir_context local = {
-		.actor = sg_dir_actor,
-		.pos = ctx->pos,
-	};
-	struct dir_context *use_ctx = &local;
-#else
+	/*
+	 * Always pass the caller's real dir_context.  Before 5.8 this built a
+	 * stack-local struct dir_context and handed it to the original
+	 * iterate.  getdents64's actor does container_of() on that pointer to
+	 * reach struct getdents_callback, which sits on the caller's stack,
+	 * so the callback wrote through a pointer into this unrelated frame:
+	 * stack corruption or panic on any filtered /proc/<pid>/fd listing.
+	 */
 	struct dir_context *use_ctx = ctx;
-#endif
 
 	spin_lock_irqsave(&g_dir_lock, flags);
 	for (i = 0; i < SG_DIR_SLOTS; i++) {
@@ -109,14 +109,9 @@ int sg_dir_filtered_iterate(struct file *file, struct dir_context *ctx,
 	if (!slot)
 		return orig_iterate(file, ctx);
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 8, 0)
 	ctx->actor = sg_dir_actor;
 	ret = orig_iterate(file, ctx);
 	ctx->actor = orig_actor;
-#else
-	ret = orig_iterate(file, use_ctx);
-	ctx->pos = use_ctx->pos;
-#endif
 
 	spin_lock_irqsave(&g_dir_lock, flags);
 	slot->ctx = NULL;

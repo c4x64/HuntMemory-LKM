@@ -69,20 +69,29 @@ static ssize_t sg_environ_read(struct file *file, char __user *buf,
 	while (r < len) {
 		size_t start = r;
 		size_t rec_len;
+		bool had_nul;
 
 		while (r < len && kbuf[r] != '\0')
 			r++;
 		rec_len = r - start;
-		if (r < len)
-			r++;	/* skip NUL */
+		had_nul = (r < len);
+		if (had_nul)
+			r++;
 
 		if (sg_env_token_suspicious(kbuf + start, rec_len)) {
 			sg_forensic_log(current->pid, "proc_environ",
 					"hidden_env_var", 0);
 			continue;
 		}
-		memcpy(out + w, kbuf + start, rec_len + 1);
-		w += rec_len + 1;
+		/*
+		 * A final record truncated by the read has no terminator;
+		 * copying rec_len+1 bytes then could write rc+1 bytes back
+		 * into an rc-byte user buffer.
+		 */
+		memcpy(out + w, kbuf + start, rec_len);
+		w += rec_len;
+		if (had_nul)
+			out[w++] = '\0';
 	}
 
 	if (w != len && copy_to_user(buf, out, w) == 0)

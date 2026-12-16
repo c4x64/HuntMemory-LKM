@@ -57,6 +57,7 @@ static int config_show(struct seq_file *m, void *v)
 		return single_open(file, fn, inode->i_private);		 \
 	}								 \
 	static const struct file_operations name##_fops = {		 \
+		.owner = THIS_MODULE,					 \
 		.open = name##_open,					 \
 		.read = seq_read,					 \
 		.llseek = seq_lseek,					 \

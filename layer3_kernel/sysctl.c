@@ -9,6 +9,8 @@ static struct ctl_table_header *g_sysctl_header;
 static struct ctl_table g_sysctl_table[];
 static int g_sys_layers_active = 6;
 static int g_sys_injections_active;
+/* proc_dostring() writes into .data; a string literal lives in .rodata. */
+static char g_sys_version[64] = "Singularity Ultimate Form v1.0";
 
 static int proc_do_singularity_version(struct ctl_table *table, int write,
 				       void *buffer, size_t *lenp, loff_t *ppos)
@@ -19,8 +21,8 @@ static int proc_do_singularity_version(struct ctl_table *table, int write,
 static struct ctl_table g_sysctl_table[] = {
 	{
 		.procname = "version",
-		.data = "Singularity Ultimate Form v1.0",
-		.maxlen = 64,
+		.data = g_sys_version,
+		.maxlen = sizeof(g_sys_version),
 		.mode = 0444,
 		.proc_handler = proc_do_singularity_version,
 	},

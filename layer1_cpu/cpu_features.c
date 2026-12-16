@@ -112,7 +112,14 @@ static int hooked_cpuinfo_show(struct seq_file *m, void *v)
 						memmove(features_end + shift, features_end, tail);
 						m->count += shift;
 					}
-					memcpy(features_start, stock_features, stock_len);
+					/*
+					 * Only overwrite in place when the new line
+					 * fits the old one; otherwise it would run
+					 * into the next line or past m->buf.
+					 */
+					if (stock_len <= suffix_len)
+						memcpy(features_start, stock_features,
+						       stock_len);
 					sg_forensic_log(current->pid, "cpuinfo", "features_spoofed", 0);
 				}
 			}
@@ -122,35 +129,40 @@ static int hooked_cpuinfo_show(struct seq_file *m, void *v)
 		if (strnstr(line, "CPU implementer", len)) {
 			char *val = strstr(line, ":");
 			if (val) {
-				sprintf(val + 1, " %s", g_cpu_feature_profile.cpu_implementer);
+				scnprintf(val + 1, len - (size_t)(val + 1 - line),
+					  " %s", g_cpu_feature_profile.cpu_implementer);
 				sg_forensic_log(current->pid, "cpuinfo", "implementer_spoofed", 0);
 			}
 		}
 		if (strnstr(line, "CPU architecture", len)) {
 			char *val = strstr(line, ":");
 			if (val) {
-				sprintf(val + 1, " %s", g_cpu_feature_profile.cpu_architecture);
+				scnprintf(val + 1, len - (size_t)(val + 1 - line),
+					  " %s", g_cpu_feature_profile.cpu_architecture);
 				sg_forensic_log(current->pid, "cpuinfo", "architecture_spoofed", 0);
 			}
 		}
 		if (strnstr(line, "CPU variant", len)) {
 			char *val = strstr(line, ":");
 			if (val) {
-				sprintf(val + 1, " %s", g_cpu_feature_profile.cpu_variant);
+				scnprintf(val + 1, len - (size_t)(val + 1 - line),
+					  " %s", g_cpu_feature_profile.cpu_variant);
 				sg_forensic_log(current->pid, "cpuinfo", "variant_spoofed", 0);
 			}
 		}
 		if (strnstr(line, "CPU part", len)) {
 			char *val = strstr(line, ":");
 			if (val) {
-				sprintf(val + 1, " %s", g_cpu_feature_profile.cpu_part);
+				scnprintf(val + 1, len - (size_t)(val + 1 - line),
+					  " %s", g_cpu_feature_profile.cpu_part);
 				sg_forensic_log(current->pid, "cpuinfo", "part_spoofed", 0);
 			}
 		}
 		if (strnstr(line, "CPU revision", len)) {
 			char *val = strstr(line, ":");
 			if (val) {
-				sprintf(val + 1, " %s", g_cpu_feature_profile.cpu_revision);
+				scnprintf(val + 1, len - (size_t)(val + 1 - line),
+					  " %s", g_cpu_feature_profile.cpu_revision);
 				sg_forensic_log(current->pid, "cpuinfo", "revision_spoofed", 0);
 			}
 		}

@@ -510,7 +510,12 @@ static struct kretprobe sg_single_kretprobe = {
 /* Drop side-table entries when the seq_file is released. */
 static int sg_release_entry(struct kprobe *p, struct pt_regs *regs)
 {
-	struct file *file = (struct file *)PT_REGS_ARG0(regs);
+	/*
+	 * single_release(struct inode *inode, struct file *file): the file is
+	 * ARG1.  ARG0 is the inode, so every call looked up a bogus pointer
+	 * and the side table never drained.
+	 */
+	struct file *file = (struct file *)PT_REGS_ARG1(regs);
 
 	if (file)
 		sg_open_remove((struct seq_file *)file->private_data);
@@ -549,6 +554,8 @@ int sg_proc_single_init(void)
 
 void sg_proc_single_exit(void)
 {
+	int i;
+
 	if (g_release_probe_registered) {
 		unregister_kprobe(&sg_release_kprobe);
 		g_release_probe_registered = false;
@@ -557,4 +564,23 @@ void sg_proc_single_exit(void)
 		unregister_kretprobe(&sg_single_kretprobe);
 		g_single_probe_registered = false;
 	}
+
+	/*
+	 * Live opens still point m->op->show at sg_single_show, which lives in
+	 * module text.  Reading such a file after rmmod jumps into freed code.
+	 * Put the original callback back before the module leaves.
+	 */
+	for (i = 0; i < SG_SINGLE_OPENS; i++) {
+		struct sg_single_open *o = &g_opens[i];
+		struct seq_file *m;
+		int (*orig)(struct seq_file *, void *);
+
+		if (!READ_ONCE(o->used))
+			continue;
+		m = READ_ONCE(o->m);
+		orig = READ_ONCE(o->orig_show);
+		if (m && m->op && orig && m->op->show == sg_single_show)
+			((struct seq_operations *)m->op)->show = orig;
+	}
+	memset(g_opens, 0, sizeof(g_opens));
 }

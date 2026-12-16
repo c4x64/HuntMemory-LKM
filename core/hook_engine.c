@@ -27,6 +27,24 @@ static int patch_slot(void **slot, void *val)
 	return sg_patch_ptr(slot, val);
 }
 
+/*
+ * Every kprobe pre-handler is wrapped in this trampoline.  On arm64 (and
+ * everywhere else) returning nonzero from a kprobe pre_handler does not
+ * "block" the function: it makes kprobes skip the probed instruction and
+ * resume at the next one, chopping the function prologue off and jumping
+ * into garbage.  Handlers that returned 1 to deny an operation were a panic
+ * waiting to trigger.  The engine treats all of them as observers: run the
+ * handler for its logging, always continue with the real function.
+ */
+static int sg_kprobe_trampoline(struct kprobe *p, struct pt_regs *regs)
+{
+	struct sg_hook_desc *d = container_of(p, struct sg_hook_desc, kp);
+
+	if (d->user_pre)
+		(void)d->user_pre(p, regs);
+	return 0;
+}
+
 static void uninstall_slot(struct sg_hook_desc *d)
 {
 	if (!d->installed)
@@ -175,7 +193,8 @@ int sg_install_hook(const char *name, enum sg_hook_strategy strategy,
 			break;
 		}
 		slot->kp.symbol_name = (const char *)target;
-		slot->kp.pre_handler = (kprobe_pre_handler_t)new_fn;
+		slot->user_pre = (kprobe_pre_handler_t)new_fn;
+		slot->kp.pre_handler = sg_kprobe_trampoline;
 		ret = register_kprobe(&slot->kp);
 		if (ret < 0) {
 			memset(slot, 0, sizeof(*slot));

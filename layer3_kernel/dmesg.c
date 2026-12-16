@@ -499,12 +499,9 @@ int l3_dmesg_init(void)
 			"kmsg_dumper_register", kmsg_dumper_register_pre_handler, NULL);
 	sg_install_hook("l3_kmsg_dumper_unreg", SG_HOOK_KPROBE,
 			"kmsg_dumper_unregister", kmsg_dumper_unregister_pre_handler, NULL);
-	sg_install_hook("l3_log_buf", SG_HOOK_KPROBE,
-			"log_buf", log_buf_pre_handler, NULL);
+	/* log_buf and log_next are data symbols, not functions - no kprobes. */
 	sg_install_hook("l3_log_store", SG_HOOK_KPROBE,
 			"log_store", log_store_pre_handler, NULL);
-	sg_install_hook("l3_log_next", SG_HOOK_KPROBE,
-			"log_next", log_next_pre_handler, NULL);
 	sg_install_hook("l3_early_printk", SG_HOOK_KPROBE,
 			"early_printk", early_printk_pre_handler, NULL);
 
@@ -514,9 +511,7 @@ int l3_dmesg_init(void)
 void l3_dmesg_exit(void)
 {
 	sg_uninstall_hook("l3_early_printk");
-	sg_uninstall_hook("l3_log_next");
 	sg_uninstall_hook("l3_log_store");
-	sg_uninstall_hook("l3_log_buf");
 	sg_uninstall_hook("l3_kmsg_dumper_unreg");
 	sg_uninstall_hook("l3_kmsg_dumper_reg");
 	sg_uninstall_hook("l3_vprintk_default");

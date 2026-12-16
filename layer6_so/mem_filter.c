@@ -96,20 +96,11 @@ static ssize_t hooked_mem_read(struct file *file, char __user *buf,
 		if (e->pid != pid || !(e->flags & HK_FLAG_MEM) || e->size == 0)
 			continue;
 
-		// Verify against actual VMAs in the target process
-		vma_found = false;
-		sg_mmap_read_lock(mm);
-		for (vma = mm->mmap; vma; vma = vma->vm_next) {
-			if (vma->vm_start >= e->base && vma->vm_end <= e->base + e->size) {
-				vma_found = true;
-				break;
-			}
-		}
-		sg_mmap_read_unlock(mm);
-
-		if (!vma_found)
-			continue;
-
+		/*
+		 * No VMA walk here: g_entries_lock is held with IRQs off and
+		 * mmap_sem can sleep.  Registry ranges are authoritative; a
+		 * stale range only makes clear_user() fail harmlessly.
+		 */
 		unsigned long ov_start = max(read_start, e->base);
 		unsigned long ov_end = min(read_end, e->base + e->size);
 		if (ov_start < ov_end && nr_ranges < SG_MAX_ENTRIES) {

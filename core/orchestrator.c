@@ -142,14 +142,24 @@ void sg_orchestrator_exit(void)
 	g_init_stage = 0;
 }
 
+/*
+ * Serialises inject against exit.  sg_entry_add() returns a pointer into the
+ * list; without this lock a concurrent exit could remove and kfree the entry
+ * while the layer callbacks below are still reading it.
+ */
+static DEFINE_MUTEX(g_orchestrator_lock);
+
 int sg_orchestrator_inject(pid_t pid, const char *so_path, uint64_t flags)
 {
 	struct sg_entry *e = NULL;
 	int ret;
 
+	mutex_lock(&g_orchestrator_lock);
 	ret = sg_entry_add(pid, so_path, flags, &e);
-	if (ret < 0)
+	if (ret < 0) {
+		mutex_unlock(&g_orchestrator_lock);
 		return ret;
+	}
 
 	/* Notify layers in strict dependency order 1 -> 6.  Runtime-disabled
 	 * layers are skipped for new entries; layer 6 gates also consult the
@@ -169,6 +179,7 @@ int sg_orchestrator_inject(pid_t pid, const char *so_path, uint64_t flags)
 		l6_so_on_inject(e);
 
 	sg_forensic_log(pid, "orchestrator", "inject", 0);
+	mutex_unlock(&g_orchestrator_lock);
 	return 0;
 }
 
@@ -193,6 +204,7 @@ int sg_orchestrator_exit_entry(pid_t pid, const char *so_path)
 	if (!found)
 		return -ENOENT;
 
+	mutex_lock(&g_orchestrator_lock);
 	/* Notify layers in reverse order 6 -> 1 */
 	l6_so_on_exit(&snapshot);
 	l5_injection_on_exit(&snapshot);
@@ -203,5 +215,6 @@ int sg_orchestrator_exit_entry(pid_t pid, const char *so_path)
 
 	ret = sg_entry_remove(pid, so_path);
 	sg_forensic_log(pid, "orchestrator", "exit", ret);
+	mutex_unlock(&g_orchestrator_lock);
 	return ret;
 }

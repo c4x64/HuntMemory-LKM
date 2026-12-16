@@ -287,6 +287,8 @@ int sg_entry_add(pid_t pid, const char *so_path, uint64_t flags,
 	e->pid = pid;
 	strscpy(e->so_path, so_path, sizeof(e->so_path));
 	e->inode = inode;
+	if (base && size > (unsigned long)~0UL - base)
+		size = (unsigned long)~0UL - base;
 	e->base = base;
 	e->size = size;
 	e->flags = (flags ? flags : HK_FLAG_ALL) & HK_FLAG_ALL;
