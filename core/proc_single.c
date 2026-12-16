@@ -307,6 +307,10 @@ static int sg_single_show(struct seq_file *m, void *v)
 	if (kind >= SG_SINGLE_MAX)
 		return 0;
 
+	/* Never filter a per-pid proc view for root/system/shell or self. */
+	if (tgid > 0 && (!sg_untrusted_caller() || current->tgid == tgid))
+		return 0;
+
 	for (i = 0; i < SG_MAX_SURFACES; i++) {
 		struct sg_surface_slot *s = &g_surfaces[i];
 		sg_single_filter_fn fn;

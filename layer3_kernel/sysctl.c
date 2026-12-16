@@ -7,6 +7,8 @@
 
 static struct ctl_table_header *g_sysctl_header;
 static struct ctl_table g_sysctl_table[];
+static int g_sys_layers_active = 6;
+static int g_sys_injections_active;
 
 static int proc_do_singularity_version(struct ctl_table *table, int write,
 				       void *buffer, size_t *lenp, loff_t *ppos)
@@ -24,15 +26,15 @@ static struct ctl_table g_sysctl_table[] = {
 	},
 	{
 		.procname = "layers_active",
-		.data = "6",
-		.maxlen = 2,
+		.data = &g_sys_layers_active,
+		.maxlen = sizeof(int),
 		.mode = 0444,
 		.proc_handler = proc_dointvec,
 	},
 	{
 		.procname = "injections_active",
-		.data = "0",
-		.maxlen = 4,
+		.data = &g_sys_injections_active,
+		.maxlen = sizeof(int),
 		.mode = 0444,
 		.proc_handler = proc_dointvec,
 	},

@@ -19,9 +19,14 @@ static int ptrace_pre_handler(struct kprobe *p, struct pt_regs *regs)
 	long request = PT_REGS_ARG0(regs);
 	pid_t pid = PT_REGS_ARG1(regs);
 
-	if (sg_entry_find_pid_any(pid) &&
+	/*
+	 * Only untrusted callers are stopped, and PTRACE_TRACEME is always
+	 * allowed: it is the protected process asking its parent to trace it
+	 * (debuggerd/crash_dump rely on the normal path).
+	 */
+	if (sg_untrusted_caller() && sg_entry_find_pid_any(pid) &&
 	    (request == PTRACE_ATTACH || request == PTRACE_SEIZE ||
-	     request == PTRACE_TRACEME || request == PTRACE_SYSCALL)) {
+	     request == PTRACE_SYSCALL)) {
 		sg_forensic_log(current->pid, "ptrace", "attach_blocked", (int)request);
 		return 1;
 	}

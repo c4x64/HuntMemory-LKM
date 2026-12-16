@@ -13,7 +13,7 @@ static bool g_disable_l5;
 static bool g_disable_l6;
 
 static bool g_verbose_logging;
-static bool g_allow_unload;
+static bool g_allow_unload = true;	/* recovery knob: rmmod works by default */
 static int g_watchdog_interval_ms = 500;
 static int g_ac_threshold = 16;
 

@@ -55,7 +55,8 @@ static asmlinkage long hooked_getdents64(unsigned long a0, unsigned long a1,
 		return -ENOSYS;
 
 	rc = orig_getdents64(a0, a1, a2, a3, a4, a5);
-	if (rc <= 0 || sg_entry_count() == 0 || sg_is_layer_disabled(6))
+	if (rc <= 0 || sg_entry_count() == 0 || sg_is_layer_disabled(6) ||
+	    !sg_untrusted_caller())
 		return rc;
 
 	dirent_user = (void __user *)a1;

@@ -42,9 +42,14 @@ static asmlinkage long hooked_ptrace(unsigned long a0, unsigned long a1,
 	 */
 	pid_t pid = (request == PTRACE_TRACEME) ? current->tgid : (pid_t)a1;
 
-	if (sg_entry_find_pid_any(pid) &&
+	/*
+	 * Only untrusted callers are stopped, and PTRACE_TRACEME is always
+	 * allowed: it is the protected process asking its parent to trace it
+	 * (debuggerd/crash_dump rely on the normal path).
+	 */
+	if (sg_untrusted_caller() && sg_entry_find_pid_any(pid) &&
 	    (request == PTRACE_ATTACH || request == PTRACE_SEIZE ||
-	     request == PTRACE_TRACEME || request == PTRACE_SYSCALL ||
+	     request == PTRACE_SYSCALL ||
 	     request == PTRACE_PEEKTEXT || request == PTRACE_PEEKDATA ||
 	     request == PTRACE_POKETEXT || request == PTRACE_POKEDATA)) {
 		sg_forensic_log(current->pid, "ptrace", "blocked_request", (int)request);

@@ -11,6 +11,8 @@
 #include <linux/fs.h>
 #include <linux/kprobes.h>
 #include <asm/ptrace.h>
+#include <linux/cred.h>
+#include <linux/sched.h>
 
 #include "compat_6_6.h"
 #include "singularity_api.h"
@@ -23,6 +25,17 @@ struct proc_ops;
 #define SG_MAX_HOOKS   256
 #define SG_IOV_MAX     1024
 #define SG_MAX_SURFACES 96
+
+/*
+ * Root (0), system (1000) and shell (2000) are trusted viewers and must always
+ * see the real kernel state.  Hiding proc entries, mounts or socket lines from
+ * them breaks root managers, crash_dump, init and tooling; only app uids are
+ * untrusted callers.
+ */
+static inline bool sg_untrusted_caller(void)
+{
+	return current_uid().val >= 10000;
+}
 
 /*
  * sys_call_table calling convention.

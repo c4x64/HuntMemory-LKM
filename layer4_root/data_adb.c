@@ -22,7 +22,7 @@ static asmlinkage long hooked_openat(unsigned long a0, unsigned long a1,
 		kpath[sizeof(kpath) - 1] = '\0';
 		if (strncmp(kpath, "/data/adb", 9) == 0 &&
 		    (kpath[9] == '\0' || kpath[9] == '/') &&
-		    !capable(CAP_SYS_ADMIN)) {
+		    sg_untrusted_caller()) {
 			sg_forensic_log(current->pid, "openat", "/data/adb", -ENOENT);
 			return -ENOENT;
 		}
@@ -61,7 +61,8 @@ static asmlinkage long hooked_getdents64(unsigned long a0, unsigned long a1,
 		 */
 		const char *dname = file->f_path.dentry->d_name.name;
 
-		if (dname && strcmp(dname, "data") == 0) {
+		if (dname && strcmp(dname, "data") == 0 &&
+		    sg_untrusted_caller()) {
 			fput(file);
 			rc = orig_getdents64(a0, a1, a2, a3, a4, a5);
 			if (rc <= 0)

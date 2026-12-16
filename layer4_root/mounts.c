@@ -9,11 +9,14 @@ static int (*orig_mountinfo_show)(struct seq_file *m, void *v);
 
 static bool should_hide_mount(const char *line, size_t len)
 {
+	/*
+	 * "overlay" matched every overlayfs mount on the device, including
+	 * container and system ones, and broke init/vold mount parsing.
+	 */
 	return strnstr(line, "magisk", len) ||
 	       strnstr(line, "/data/adb", len) ||
 	       strnstr(line, "apatch", len) ||
-	       strnstr(line, "kernelsu", len) ||
-	       strnstr(line, "overlay", len);
+	       strnstr(line, "kernelsu", len);
 }
 
 static int hooked_mounts_show(struct seq_file *m, void *v)
@@ -25,7 +28,7 @@ static int hooked_mounts_show(struct seq_file *m, void *v)
 		return 0;
 	before = m->count;
 	rc = orig_mounts_show(m, v);
-	if (rc == 0 && m->count > before && m->buf &&
+	if (sg_untrusted_caller() && rc == 0 && m->count > before && m->buf &&
 	    should_hide_mount(m->buf + before, m->count - before)) {
 		m->count = before;
 		sg_forensic_log(current->pid, "proc_mounts", "hidden_mount", 0);
@@ -42,7 +45,7 @@ static int hooked_mountinfo_show(struct seq_file *m, void *v)
 		return 0;
 	before = m->count;
 	rc = orig_mountinfo_show(m, v);
-	if (rc == 0 && m->count > before && m->buf &&
+	if (sg_untrusted_caller() && rc == 0 && m->count > before && m->buf &&
 	    should_hide_mount(m->buf + before, m->count - before)) {
 		m->count = before;
 		sg_forensic_log(current->pid, "proc_mountinfo", "hidden_mount", 0);

@@ -132,9 +132,11 @@ static asmlinkage long hooked_fcntl(unsigned long a0, unsigned long a1,
 	/*
 	 * fcntl() can duplicate a descriptor without going through dup(),
 	 * dup2() or dup3(); F_DUPFD and F_DUPFD_CLOEXEC must be checked with
-	 * the same rule as the other three.
+	 * the same rule as the other three.  F_GETFD is a validity probe used
+	 * by bionic and the Java runtime: returning -EBADF for a live fd broke
+	 * the protected process itself, so it is passed straight through.
 	 */
-	if ((cmd == F_GETFD || cmd == F_DUPFD || cmd == F_DUPFD_CLOEXEC) &&
+	if ((cmd == F_DUPFD || cmd == F_DUPFD_CLOEXEC) &&
 	    sg_entry_find_pid_any(current->tgid)) {
 		len = sg_fd_target_path(fd, path, sizeof(path));
 		if (len > 0 && sg_fd_path_is_suspicious(path)) {

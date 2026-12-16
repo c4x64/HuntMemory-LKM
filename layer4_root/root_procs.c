@@ -106,7 +106,7 @@ static int hidden_actor(struct dir_context *ctx, const char *name, int namelen,
 	struct hidden_readdir_ctx *hctx =
 		container_of(ctx, struct hidden_readdir_ctx, ctx);
 
-	if (name && is_hidden_proc(name, namelen)) {
+	if (sg_untrusted_caller() && name && is_hidden_proc(name, namelen)) {
 		sg_forensic_log(current->pid, "proc_readdir", "hidden_proc", 0);
 		return 0;
 	}

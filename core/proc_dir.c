@@ -196,7 +196,7 @@ bool sg_gate_entry(pid_t owner, pid_t caller, uint64_t flag)
 	 * thread-group poking at the file should feed the classifier.
 	 */
 	caller = caller > 0 ? caller : current->tgid;
-	if (caller != owner)
+	if (caller != owner && sg_untrusted_caller())
 		sg_forensic_note(caller);
 	return true;
 }
@@ -218,6 +218,7 @@ bool sg_gate_global(pid_t caller, uint64_t flag)
 	if (!sg_entry_any_has_flags(flag))
 		return false;
 
-	sg_forensic_note(caller > 0 ? caller : current->tgid);
+	if (sg_untrusted_caller())
+		sg_forensic_note(caller > 0 ? caller : current->tgid);
 	return true;
 }

@@ -59,7 +59,6 @@ static ssize_t hooked_pagemap_read(struct file *file, char __user *buf,
 	unsigned long irq_flags;
 	struct mm_struct *mm;
 	struct vm_area_struct *vma;
-	bool vma_found;
 
 	if (!orig_pagemap_read)
 		return -EINVAL;
@@ -100,21 +99,11 @@ static ssize_t hooked_pagemap_read(struct file *file, char __user *buf,
 		if (e->pid != pid || !(e->flags & HK_FLAG_PAGEMAP) || e->size == 0)
 			continue;
 
-		// Validate against actual VMAs
-		vma_found = false;
-		sg_mmap_read_lock(mm);
-		vma = mm->mmap;
-		for (; vma; vma = vma->vm_next) {
-			if (vma->vm_start >= e->base && vma->vm_end <= e->base + e->size) {
-				vma_found = true;
-				break;
-			}
-		}
-		sg_mmap_read_unlock(mm);
-
-		if (!vma_found)
-			continue;
-
+		/*
+		 * g_entries_lock is held with IRQs off; taking mmap_sem here
+		 * sleeps in atomic context.  Registry ranges are authoritative
+		 * and a stale range only makes clear_user() fail harmlessly.
+		 */
 		unsigned long e_start_vpn = e->base >> PAGE_SHIFT;
 		unsigned long e_end_vpn = (e->base + e->size + PAGE_SIZE - 1) >> PAGE_SHIFT;
 		unsigned long ov_s = max(start_vpn, e_start_vpn);

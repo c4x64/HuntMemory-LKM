@@ -231,6 +231,8 @@ static int sg_maps_show_common(struct seq_file *m, void *v,
 	tgid = sg_seq_tgid(m);
 	if (tgid <= 0 || !sg_entry_pid_has_flags(tgid, flag))
 		return rc;
+	if (!sg_untrusted_caller() || current->tgid == tgid)
+		return rc;
 
 	sg_forensic_note(current->tgid);
 	if (sg_maps_block_hidden(tgid, m->buf + before, m->count - before,
@@ -404,6 +406,7 @@ void l6_so_on_inject(struct sg_entry *e)
 
 void l6_so_on_exit(struct sg_entry *e)
 {
-	if (sg_entry_count() <= 1)
+	/* == 1 meant removing one of two entries tore layer 6 down entirely. */
+	if (sg_entry_count() == 0)
 		sg_l6_uninstall_all();
 }

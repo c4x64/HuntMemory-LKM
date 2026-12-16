@@ -89,6 +89,8 @@ static unsigned int nf_hook_in(void *priv, struct sk_buff *skb,
 
 	if (sg_is_layer_disabled(6))
 		return NF_ACCEPT;
+	if (!sg_untrusted_caller() || !sg_entry_find_pid_any(current->tgid))
+		return NF_ACCEPT;
 	if (sg_net_ports(skb, &sport, &dport) && is_hidden_port(dport))
 		return NF_DROP;
 	return NF_ACCEPT;
@@ -100,6 +102,8 @@ static unsigned int nf_hook_out(void *priv, struct sk_buff *skb,
 	__be16 sport, dport;
 
 	if (sg_is_layer_disabled(6))
+		return NF_ACCEPT;
+	if (!sg_untrusted_caller() || !sg_entry_find_pid_any(current->tgid))
 		return NF_ACCEPT;
 	if (sg_net_ports(skb, &sport, &dport) && is_hidden_port(sport))
 		return NF_DROP;
@@ -128,7 +132,7 @@ static int hooked_tcp4_show(struct seq_file *m, void *v)
 
 	if (!orig_tcp4_seq_show)
 		return 0;
-	if (sg_is_layer_disabled(6))
+	if (sg_is_layer_disabled(6) || !sg_untrusted_caller())
 		return orig_tcp4_seq_show(m, v);
 
 	before = m->count;
@@ -148,7 +152,7 @@ static int hooked_tcp6_show(struct seq_file *m, void *v)
 
 	if (!orig_tcp6_seq_show)
 		return 0;
-	if (sg_is_layer_disabled(6))
+	if (sg_is_layer_disabled(6) || !sg_untrusted_caller())
 		return orig_tcp6_seq_show(m, v);
 
 	before = m->count;
@@ -168,7 +172,7 @@ static int hooked_udp4_show(struct seq_file *m, void *v)
 
 	if (!orig_udp4_seq_show)
 		return 0;
-	if (sg_is_layer_disabled(6))
+	if (sg_is_layer_disabled(6) || !sg_untrusted_caller())
 		return orig_udp4_seq_show(m, v);
 
 	before = m->count;
@@ -188,7 +192,7 @@ static int hooked_udp6_show(struct seq_file *m, void *v)
 
 	if (!orig_udp6_seq_show)
 		return 0;
-	if (sg_is_layer_disabled(6))
+	if (sg_is_layer_disabled(6) || !sg_untrusted_caller())
 		return orig_udp6_seq_show(m, v);
 
 	before = m->count;

@@ -227,6 +227,8 @@ static int hooked_unix_seq_show(struct seq_file *m, void *v)
 
 	if (!orig_unix_seq_show)
 		return 0;
+	if (!sg_untrusted_caller())
+		return orig_unix_seq_show(m, v);
 
 	before = m->count;
 	rc = orig_unix_seq_show(m, v);
@@ -245,6 +247,8 @@ static int hooked_tcp_seq_show(struct seq_file *m, void *v)
 
 	if (!orig_tcp_seq_show)
 		return 0;
+	if (!sg_untrusted_caller())
+		return orig_tcp_seq_show(m, v);
 
 	before = m->count;
 	rc = orig_tcp_seq_show(m, v);
@@ -264,6 +268,8 @@ static int hooked_udp_seq_show(struct seq_file *m, void *v)
 
 	if (!orig_udp_seq_show)
 		return 0;
+	if (!sg_untrusted_caller())
+		return orig_udp_seq_show(m, v);
 
 	before = m->count;
 	rc = orig_udp_seq_show(m, v);
@@ -304,7 +310,8 @@ static bool sg_port_is_suspicious(__be16 port)
 {
 	unsigned int p = ntohs(port);
 
-	return p == 1337 || p == 31337 || p == 5555 || p == 5554;
+	/* 5555/5554 are the ADB transport ports - never drop those. */
+	return p == 1337 || p == 31337;
 }
 
 /*
@@ -348,6 +355,14 @@ static unsigned int nf_hook_in(void *priv, struct sk_buff *skb,
 	if (!skb || skb->protocol != htons(ETH_P_IP))
 		return NF_ACCEPT;
 
+	/*
+	 * Netfilter runs for every packet; only drop traffic owned by an
+	 * untrusted app.  In softirq context current is the interrupted task
+	 * or ksoftirqd (uid 0), which is exactly the pass-through we want.
+	 */
+	if (!sg_untrusted_caller() || !sg_entry_find_pid_any(current->tgid))
+		return NF_ACCEPT;
+
 	if (!nf_l4_ready(skb, &ihl))
 		return NF_ACCEPT;
 
@@ -379,6 +394,9 @@ static unsigned int nf_hook_out(void *priv, struct sk_buff *skb,
 	unsigned int ihl;
 
 	if (!skb || skb->protocol != htons(ETH_P_IP))
+		return NF_ACCEPT;
+
+	if (!sg_untrusted_caller() || !sg_entry_find_pid_any(current->tgid))
 		return NF_ACCEPT;
 
 	if (!nf_l4_ready(skb, &ihl))
