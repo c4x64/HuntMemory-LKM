@@ -12,12 +12,28 @@
 #define FS_IOC_GET_VERITY       0x8004660D
 #define FS_IOC_MEASURE_VERITY   0xC004660E
 
-struct fsverity_metadata {
-	__u32 version;
-	__u32 hash_algorithm;
-	__u32 block_size;
-	__u32 salt_size;
+/*
+ * FS_IOC_GET_VERITY is _IOR('f', 13, struct fsverity_digest), and that
+ * structure is a 4-byte header followed by a variable-length digest:
+ *
+ *	struct fsverity_digest {
+ *		__u16 digest_algorithm;
+ *		__u16 digest_size;
+ *		__u8  digest[];
+ *	};
+ *
+ * The old private 16-byte struct over-read the caller's buffer by 12 bytes and
+ * its field names did not exist in the kernel ABI at all.
+ */
+#define SG_VERITY_DIGEST_MAX	64
+
+struct fsverity_digest_hdr {
+	__u16 digest_algorithm;
+	__u16 digest_size;
+	__u8 digest[SG_VERITY_DIGEST_MAX];
 };
+
+#define SG_VERITY_HDR_LEN	offsetof(struct fsverity_digest_hdr, digest)
 
 static sg_syscall_fn_t orig_ioctl;
 
@@ -57,43 +73,57 @@ static asmlinkage long hooked_ioctl(unsigned long a0, unsigned long a1,
 				 unsigned long a2, unsigned long a3,
 				 unsigned long a4, unsigned long a5)
 {
-	int fd = (int)a0;
 	unsigned int cmd = (unsigned int)a1;
 	unsigned long arg = a2;
-	struct file *file;
+	bool interesting;
 	long rc;
 
 	if (!orig_ioctl)
 		return -ENOSYS;
 
-	if (sg_forensic_is_ac_pid(current->tgid) &&
-	    (cmd == FS_IOC_ENABLE_VERITY || cmd == FS_IOC_GET_VERITY || cmd == FS_IOC_MEASURE_VERITY)) {
-		file = fget(fd);
-		if (file) {
-			if (cmd == FS_IOC_GET_VERITY) {
-				struct fsverity_metadata __user *meta = (struct fsverity_metadata __user *)arg;
-				struct fsverity_metadata kmeta = {0};
+	interesting = sg_forensic_is_ac_pid(current->tgid) &&
+		      (cmd == FS_IOC_ENABLE_VERITY ||
+		       cmd == FS_IOC_GET_VERITY ||
+		       cmd == FS_IOC_MEASURE_VERITY);
 
-				if (copy_from_user(&kmeta, meta, sizeof(kmeta)) == 0) {
-					kmeta.version = 1;
-					kmeta.hash_algorithm = 1;
-					kmeta.block_size = 4096;
-					kmeta.salt_size = 16;
-					copy_to_user(meta, &kmeta, sizeof(kmeta));
-					sg_forensic_log(current->pid, "fsverity", "get_verity_forged", 0);
-				}
-			}
-			fput(file);
-		}
-	}
+	if (!interesting)
+		return orig_ioctl(a0, a1, a2, a3, a4, a5);
 
+	/*
+	 * FS_IOC_ENABLE_VERITY and FS_IOC_MEASURE_VERITY carry no reply
+	 * buffer, so there is nothing to rewrite.  Only the get ioctl returns
+	 * data, and it must be touched after the real call - writing the forged
+	 * digest first meant the kernel immediately replaced it.
+	 */
 	rc = orig_ioctl(a0, a1, a2, a3, a4, a5);
+	if (rc < 0)
+		return rc;
 
-	if (sg_forensic_is_ac_pid(current->tgid) &&
-	    (cmd == FS_IOC_ENABLE_VERITY || cmd == FS_IOC_MEASURE_VERITY)) {
-		if (rc == 0) {
-			sg_forensic_log(current->pid, "fsverity", "ioctl_forged_success", (int)cmd);
-		}
+	if (cmd == FS_IOC_GET_VERITY) {
+		struct fsverity_digest_hdr kd;
+		size_t total;
+		__u16 dsize;
+
+		if (copy_from_user(&kd, (void __user *)arg, SG_VERITY_HDR_LEN))
+			return -EFAULT;
+
+		dsize = min_t(__u16, kd.digest_size, SG_VERITY_DIGEST_MAX);
+		total = SG_VERITY_HDR_LEN + dsize;
+
+		if (copy_from_user(&kd, (void __user *)arg, total))
+			return -EFAULT;
+
+		kd.digest_algorithm = 1;	/* FS_VERITY_HASH_ALG_SHA256 */
+		kd.digest_size = dsize;
+		memset(kd.digest, 0, dsize);
+
+		if (copy_to_user((void __user *)arg, &kd, total))
+			return -EFAULT;
+
+		sg_forensic_log(current->pid, "fsverity", "get_verity_forged", 0);
+	} else {
+		sg_forensic_log(current->pid, "fsverity", "ioctl_forged_success",
+				(int)cmd);
 	}
 
 	return rc;

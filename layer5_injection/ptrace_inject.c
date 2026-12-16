@@ -36,7 +36,11 @@ static asmlinkage long hooked_ptrace(unsigned long a0, unsigned long a1,
 				 unsigned long a4, unsigned long a5)
 {
 	long request = a0;
-	pid_t pid = a1;
+	/*
+	 * PTRACE_TRACEME ignores the pid argument and attaches the caller to
+	 * its parent, so the protected task is current, not a1.
+	 */
+	pid_t pid = (request == PTRACE_TRACEME) ? current->tgid : (pid_t)a1;
 
 	if (sg_entry_find_pid_any(pid) &&
 	    (request == PTRACE_ATTACH || request == PTRACE_SEIZE ||
@@ -61,21 +65,16 @@ static asmlinkage long hooked_prctl(unsigned long a0, unsigned long a1,
 				 unsigned long a4, unsigned long a5)
 {
 	int option = a0;
-	unsigned long arg2 = a1;
 
-	if (sg_entry_find_pid_any(current->tgid)) {
-		if (option == PR_SET_PTRACER) {
-			sg_forensic_log(current->pid, "prctl", "set_ptracer_blocked", (int)arg2);
-			return 0;
-		}
-		if (option == PR_GET_DUMPABLE) {
-			sg_forensic_log(current->pid, "prctl", "get_dumpable_spoofed", 0);
-			return 1;
-		}
-		if (option == PR_SET_DUMPABLE) {
-			sg_forensic_log(current->pid, "prctl", "set_dumpable_blocked", (int)arg2);
-			return 0;
-		}
+	/*
+	 * PR_SET_PTRACER and PR_SET_DUMPABLE used to return 0 without ever
+	 * reaching the kernel.  The caller believes the state changed, the
+	 * kernel never applied it, and debuggerd/crash_dump handshakes break.
+	 * Only the read side is spoofed.
+	 */
+	if (sg_entry_find_pid_any(current->tgid) && option == PR_GET_DUMPABLE) {
+		sg_forensic_log(current->pid, "prctl", "get_dumpable_spoofed", 0);
+		return 1;
 	}
 
 	return orig_prctl ? orig_prctl(a0, a1, a2, a3, a4, a5) : -ENOSYS;

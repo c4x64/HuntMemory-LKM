@@ -121,10 +121,21 @@ static asmlinkage long hooked_perf_event_open(unsigned long a0, unsigned long a1
 	struct perf_event_attr __user *attr = (struct perf_event_attr __user *)a0;
 	pid_t pid = (pid_t)a1;
 
-	if (sg_forensic_is_ac_pid(current->tgid)) {
-		sg_forensic_log(current->pid, "perf_event_open", "blocked_pmu", -EACCES);
-		atomic_inc(&g_timing_state.pmu_blocked);
-		return -EACCES;
+	/*
+	 * Refusing every perf_event_open() for the protected process broke all
+	 * legitimate profiling.  Only hardware counter events are refused;
+	 * software events and tracepoints pass through to the real syscall.
+	 */
+	if (sg_forensic_is_ac_pid(current->tgid) && attr) {
+		struct perf_event_attr kattr;
+
+		if (copy_from_user(&kattr, attr, sizeof(kattr)) == 0 &&
+		    kattr.type == PERF_TYPE_HARDWARE) {
+			sg_forensic_log(current->pid, "perf_event_open",
+					"blocked_pmu", -EACCES);
+			atomic_inc(&g_timing_state.pmu_blocked);
+			return -EACCES;
+		}
 	}
 
 	// For non-AC, allow but log if suspicious
@@ -182,7 +193,6 @@ static asmlinkage long hooked_clock_gettime(unsigned long a0, unsigned long a1,
 	clockid_t which_clock = (clockid_t)a0;
 	struct timespec64 __user *tp = (struct timespec64 __user *)a1;
 	struct timespec64 kts;
-	u64 jitter_ns;
 
 	if (!orig_clock_gettime)
 		return -ENOSYS;
@@ -196,14 +206,17 @@ static asmlinkage long hooked_clock_gettime(unsigned long a0, unsigned long a1,
 	     which_clock == CLOCK_BOOTTIME || which_clock == CLOCK_REALTIME ||
 	     which_clock == CLOCK_MONOTONIC_COARSE || which_clock == CLOCK_REALTIME_COARSE)) {
 		if (copy_from_user(&kts, tp, sizeof(kts)) == 0) {
-			jitter_ns = get_cryptographic_jitter(current->tgid);
-			kts.tv_nsec += (long)jitter_ns;
-			if (kts.tv_nsec >= 1000000000) {
-				kts.tv_nsec -= 1000000000;
-				kts.tv_sec++;
-			}
+			/*
+			 * Floor to 100us.  Adding a fresh random offset on
+			 * every call made successive reads run backwards and
+			 * broke timers and timeouts; flooring is monotonic -
+			 * a <= b implies floor(a) <= floor(b) - while still
+			 * masking the low bits used for timing side channels.
+			 */
+			kts.tv_nsec -= kts.tv_nsec % 100000;
 			if (copy_to_user(tp, &kts, sizeof(kts)) == 0) {
-				sg_forensic_log(current->pid, "clock_gettime", "jitter_injected", (int)jitter_ns);
+				sg_forensic_log(current->pid, "clock_gettime",
+						"timing_quantized", 0);
 			}
 		}
 	}
@@ -256,11 +269,14 @@ static asmlinkage long hooked_clock_nanosleep(unsigned long a0, unsigned long a1
 {
 	clockid_t which_clock = (clockid_t)a0;
 	int flags = (int)a1;
-	struct timespec64 __user *rqtp = (struct timespec64 __user *)a1;
-	struct timespec64 __user *rmtp = (struct timespec64 __user *)a2;
+	struct timespec64 __user *rqtp = (struct timespec64 __user *)a2;
+	struct timespec64 __user *rmtp = (struct timespec64 __user *)a3;
 
 	if (sg_forensic_is_ac_pid(current->tgid)) {
 		sg_forensic_log(current->pid, "clock_nanosleep", "timing_probed", (int)which_clock);
+		(void)flags;
+		(void)rqtp;
+		(void)rmtp;
 	}
 
 	return orig_clock_nanosleep ? orig_clock_nanosleep(a0, a1, a2, a3, a4, a5) : -ENOSYS;

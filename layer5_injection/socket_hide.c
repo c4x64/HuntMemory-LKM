@@ -85,10 +85,18 @@ static asmlinkage long hooked_connect(unsigned long a0, unsigned long a1,
 			sg_forensic_log(current->pid, "connect", ip,
 					(int)ntohs(sin.sin_port));
 		}
-	} else if (family == AF_UNIX && addrlen >= sizeof(struct sockaddr_un)) {
+	} else if (family == AF_UNIX &&
+		   addrlen > offsetof(struct sockaddr_un, sun_path)) {
+		/*
+		 * Abstract and short pathname addresses are shorter than a
+		 * full sockaddr_un; requiring sizeof(sockaddr_un) skipped the
+		 * check for every one of them.
+		 */
 		struct sockaddr_un sun;
+		size_t alen = min_t(size_t, addrlen, sizeof(sun));
 
-		if (copy_from_user(&sun, uaddr, sizeof(sun)) == 0) {
+		memset(&sun, 0, sizeof(sun));
+		if (copy_from_user(&sun, uaddr, alen) == 0) {
 			sun.sun_path[sizeof(sun.sun_path) - 1] = '\0';
 			if (sg_unix_path_is_suspicious(sun.sun_path)) {
 				sg_forensic_log(current->pid, "connect",

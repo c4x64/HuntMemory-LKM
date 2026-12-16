@@ -83,14 +83,12 @@ static asmlinkage long hooked_getresuid(unsigned long a0, unsigned long a1,
 	uid_t __user *ruid = (uid_t __user *)a0;
 	uid_t __user *euid = (uid_t __user *)a1;
 	uid_t __user *suid = (uid_t __user *)a2;
+	uid_t val = SPOOFED_UID;
 
 	if (sg_entry_find_pid_any(current->tgid)) {
-		if (ruid && copy_to_user(ruid, &(uid_t){SPOOFED_UID}, sizeof(uid_t)))
-			;
-		if (euid && copy_to_user(euid, &(uid_t){SPOOFED_UID}, sizeof(uid_t)))
-			;
-		if (suid && copy_to_user(suid, &(uid_t){SPOOFED_UID}, sizeof(uid_t)))
-			;
+		if (put_user(val, ruid) || put_user(val, euid) ||
+		    put_user(val, suid))
+			return -EFAULT;
 		sg_forensic_log(current->pid, "getresuid", "spoofed", 0);
 		return 0;
 	}
@@ -104,14 +102,12 @@ static asmlinkage long hooked_getresgid(unsigned long a0, unsigned long a1,
 	gid_t __user *rgid = (gid_t __user *)a0;
 	gid_t __user *egid = (gid_t __user *)a1;
 	gid_t __user *sgid = (gid_t __user *)a2;
+	gid_t val = SPOOFED_GID;
 
 	if (sg_entry_find_pid_any(current->tgid)) {
-		if (rgid && copy_to_user(rgid, &(gid_t){SPOOFED_GID}, sizeof(gid_t)))
-			;
-		if (egid && copy_to_user(egid, &(gid_t){SPOOFED_GID}, sizeof(gid_t)))
-			;
-		if (sgid && copy_to_user(sgid, &(gid_t){SPOOFED_GID}, sizeof(gid_t)))
-			;
+		if (put_user(val, rgid) || put_user(val, egid) ||
+		    put_user(val, sgid))
+			return -EFAULT;
 		sg_forensic_log(current->pid, "getresgid", "spoofed", 0);
 		return 0;
 	}
@@ -236,7 +232,13 @@ static asmlinkage long hooked_setfsuid(unsigned long a0, unsigned long a1,
 	
 	if (sg_entry_find_pid_any(current->tgid) && fsuid == 0) {
 		sg_forensic_log(current->pid, "setfsuid", "root_attempt_blocked", 0);
-		return -EPERM;
+		/*
+		 * setfsuid() never returns an errno: it always returns the
+		 * previous filesystem uid.  Suppress the change and report the
+		 * caller's current value, exactly as a refused assignment does.
+		 */
+		return from_kuid_munged(current_user_ns(),
+					current_cred()->fsuid);
 	}
 	return orig_setfsuid ? orig_setfsuid(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }
@@ -249,7 +251,8 @@ static asmlinkage long hooked_setfsgid(unsigned long a0, unsigned long a1,
 	
 	if (sg_entry_find_pid_any(current->tgid) && fsgid == 0) {
 		sg_forensic_log(current->pid, "setfsgid", "root_attempt_blocked", 0);
-		return -EPERM;
+		return from_kgid_munged(current_user_ns(),
+					current_cred()->fsgid);
 	}
 	return orig_setfsgid ? orig_setfsgid(a0, a1, a2, a3, a4, a5) : -ENOSYS;
 }

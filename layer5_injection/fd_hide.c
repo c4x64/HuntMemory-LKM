@@ -129,7 +129,13 @@ static asmlinkage long hooked_fcntl(unsigned long a0, unsigned long a1,
 	char path[256];
 	int len;
 
-	if (cmd == F_GETFD && sg_entry_find_pid_any(current->tgid)) {
+	/*
+	 * fcntl() can duplicate a descriptor without going through dup(),
+	 * dup2() or dup3(); F_DUPFD and F_DUPFD_CLOEXEC must be checked with
+	 * the same rule as the other three.
+	 */
+	if ((cmd == F_GETFD || cmd == F_DUPFD || cmd == F_DUPFD_CLOEXEC) &&
+	    sg_entry_find_pid_any(current->tgid)) {
 		len = sg_fd_target_path(fd, path, sizeof(path));
 		if (len > 0 && sg_fd_path_is_suspicious(path)) {
 			sg_forensic_log(current->pid, "fd_fcntl",
